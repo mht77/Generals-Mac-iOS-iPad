@@ -2729,12 +2729,13 @@ static Bool computeHealthRegion( const Drawable *draw, IRegion2D& region )
 	//Real heightScale = 0.8f / zoom;
 	Real heightScale = 1.0f;
 
-	healthBoxWidth *= widthScale;
+	const Real uiScale = getWorldIconScale();
+	healthBoxWidth *= widthScale * getUIScale();
 	healthBoxHeight *= heightScale;
 
 	// do this so health bar doesn't get too skinny or fat after scaling
 	//healthBoxHeight = max(3.0f, healthBoxHeight);
-	healthBoxHeight = 3.0f;
+	healthBoxHeight = 3.0f * uiScale;
 
 	// figure out the final region for the health box
 	region.lo.x = screenCenter.x - healthBoxWidth * 0.45f;
@@ -2872,8 +2873,8 @@ void Drawable::drawEmoticon( const IRegion2D *healthBarRegion )
 			//Draw the emoticon.
 			Int barWidth = healthBarRegion->hi.x - healthBarRegion->lo.x;
 			//Int barHeight = healthBarRegion.hi.y - healthBarRegion.lo.y;
-			Int frameWidth = getIconInfo()->m_icon[ ICON_EMOTICON ]->getCurrentFrameWidth();
-			Int frameHeight = getIconInfo()->m_icon[ ICON_EMOTICON ]->getCurrentFrameHeight();
+			Int frameWidth = worldIconScaled( getIconInfo()->m_icon[ ICON_EMOTICON ]->getCurrentFrameWidth() );
+			Int frameHeight = worldIconScaled( getIconInfo()->m_icon[ ICON_EMOTICON ]->getCurrentFrameHeight() );
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 			// adjust the width to be a % of the health bar region size
@@ -2921,12 +2922,12 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 	Real scale = TheGlobalData->m_ammoPipScaleFactor / CLAMP_ICON_ZOOM_FACTOR( TheTacticalView->getZoom() );
 #else
-	Real scale = 1.0f;
+	Real scale = getWorldIconScale();
 #endif
 
 	Int boxWidth  = REAL_TO_INT(s_emptyAmmo->getImageWidth() * scale);
 	Int boxHeight = REAL_TO_INT(s_emptyAmmo->getImageHeight() * scale);
-	const Int SPACING = 1;
+	const Int SPACING = worldIconScaled(1);
 	//Int totalWidth = (boxWidth+SPACING)*numTotal;
 
 	ICoord2D screenCenter;
@@ -2989,11 +2990,11 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 	Real scale = TheGlobalData->m_ammoPipScaleFactor / CLAMP_ICON_ZOOM_FACTOR( TheTacticalView->getZoom() );
 #else
-	Real scale = 1.0f;
+	Real scale = getWorldIconScale();
 #endif
 	Int boxWidth  = REAL_TO_INT(s_emptyContainer->getImageWidth() * scale);
 	Int boxHeight = REAL_TO_INT(s_emptyContainer->getImageHeight() * scale);
-	const Int SPACING = 1;
+	const Int SPACING = worldIconScaled(1);
 	//Int totalWidth = (boxWidth+SPACING)*numTotal;
 
 	ICoord2D screenCenter;
@@ -3044,8 +3045,8 @@ void Drawable::drawBattlePlans( const IRegion2D *healthBarRegion )
 				getIconInfo()->m_icon[ ICON_BATTLEPLAN_BOMBARD ] = newInstance(Anim2D)( s_animationTemplates[ ICON_BATTLEPLAN_BOMBARD ], TheAnim2DCollection );
 			}
 			//Int barHeight = healthBarRegion.hi.y - healthBarRegion.lo.y;
-			Int frameWidth = getIconInfo()->m_icon[ ICON_BATTLEPLAN_BOMBARD ]->getCurrentFrameWidth();
-			Int frameHeight = getIconInfo()->m_icon[ ICON_BATTLEPLAN_BOMBARD ]->getCurrentFrameHeight();
+			Int frameWidth = worldIconScaled( getIconInfo()->m_icon[ ICON_BATTLEPLAN_BOMBARD ]->getCurrentFrameWidth() );
+			Int frameHeight = worldIconScaled( getIconInfo()->m_icon[ ICON_BATTLEPLAN_BOMBARD ]->getCurrentFrameHeight() );
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 			// adjust the width to be a % of the health bar region size
@@ -3072,8 +3073,8 @@ void Drawable::drawBattlePlans( const IRegion2D *healthBarRegion )
 				getIconInfo()->m_icon[ ICON_BATTLEPLAN_HOLDTHELINE ] = newInstance(Anim2D)( s_animationTemplates[ ICON_BATTLEPLAN_HOLDTHELINE ], TheAnim2DCollection );
 			}
 			// draw the icon
-			Int frameWidth = getIconInfo()->m_icon[ ICON_BATTLEPLAN_HOLDTHELINE ]->getCurrentFrameWidth();
-			Int frameHeight = getIconInfo()->m_icon[ ICON_BATTLEPLAN_HOLDTHELINE ]->getCurrentFrameHeight();
+			Int frameWidth = worldIconScaled( getIconInfo()->m_icon[ ICON_BATTLEPLAN_HOLDTHELINE ]->getCurrentFrameWidth() );
+			Int frameHeight = worldIconScaled( getIconInfo()->m_icon[ ICON_BATTLEPLAN_HOLDTHELINE ]->getCurrentFrameHeight() );
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 			// adjust the width to be a % of the health bar region size
@@ -3100,8 +3101,8 @@ void Drawable::drawBattlePlans( const IRegion2D *healthBarRegion )
 				getIconInfo()->m_icon[ ICON_BATTLEPLAN_SEARCHANDDESTROY ] = newInstance(Anim2D)( s_animationTemplates[ ICON_BATTLEPLAN_SEARCHANDDESTROY ], TheAnim2DCollection );
 			}
 			// draw the icon
-			Int frameWidth = getIconInfo()->m_icon[ ICON_BATTLEPLAN_SEARCHANDDESTROY ]->getCurrentFrameWidth();
-			Int frameHeight = getIconInfo()->m_icon[ ICON_BATTLEPLAN_SEARCHANDDESTROY ]->getCurrentFrameHeight();
+			Int frameWidth = worldIconScaled( getIconInfo()->m_icon[ ICON_BATTLEPLAN_SEARCHANDDESTROY ]->getCurrentFrameWidth() );
+			Int frameHeight = worldIconScaled( getIconInfo()->m_icon[ ICON_BATTLEPLAN_SEARCHANDDESTROY ]->getCurrentFrameHeight() );
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 			// adjust the width to be a % of the health bar region size
@@ -3171,8 +3172,8 @@ void Drawable::drawUIText()
 
 		m_groupNumber->draw(xPos, yPos, color,
 												TheDrawGroupInfo->m_colorForTextDropShadow,
-												TheDrawGroupInfo->m_dropShadowOffsetX,
-												TheDrawGroupInfo->m_dropShadowOffsetY);
+												TheDrawGroupInfo->m_dropShadowOffsetX * worldIconScaled(1),
+												TheDrawGroupInfo->m_dropShadowOffsetY * worldIconScaled(1));
 	}
 
 
@@ -3198,8 +3199,8 @@ void Drawable::drawUIText()
 		if ( formationMarker )
 			formationMarker->draw(screenCenter.x, screenCenter.y, color,
 													TheDrawGroupInfo->m_colorForTextDropShadow,
-													TheDrawGroupInfo->m_dropShadowOffsetX,
-													TheDrawGroupInfo->m_dropShadowOffsetY);
+													TheDrawGroupInfo->m_dropShadowOffsetX * worldIconScaled(1),
+													TheDrawGroupInfo->m_dropShadowOffsetY * worldIconScaled(1));
 
 	}
 }
@@ -3272,8 +3273,8 @@ void Drawable::drawHealing(const IRegion2D* healthBarRegion)
 				//
 				Int barWidth = healthBarRegion->hi.x - healthBarRegion->lo.x;
 
-				Int frameWidth = getIconInfo()->m_icon[ typeIndex ]->getCurrentFrameWidth();
-				Int frameHeight = getIconInfo()->m_icon[ typeIndex ]->getCurrentFrameHeight();
+				Int frameWidth = worldIconScaled( getIconInfo()->m_icon[ typeIndex ]->getCurrentFrameWidth() );
+				Int frameHeight = worldIconScaled( getIconInfo()->m_icon[ typeIndex ]->getCurrentFrameHeight() );
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 				// adjust the width to be a % of the health bar region size
@@ -3344,8 +3345,8 @@ void Drawable::drawEnthusiastic(const IRegion2D* healthBarRegion)
 			else
 				scale = 0.5f;
 
-			Int frameWidth = getIconInfo()->m_icon[ iconIndex ]->getCurrentFrameWidth() * scale;
-			Int frameHeight = getIconInfo()->m_icon[ iconIndex ]->getCurrentFrameHeight() * scale;
+			Int frameWidth = worldIconScaled( getIconInfo()->m_icon[ iconIndex ]->getCurrentFrameWidth() ) * scale;
+			Int frameHeight = worldIconScaled( getIconInfo()->m_icon[ iconIndex ]->getCurrentFrameHeight() ) * scale;
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 			// adjust the width to be a % of the health bar region size
@@ -3397,8 +3398,8 @@ void Drawable::drawDemoralized(const IRegion2D* healthBarRegion)
 			if (getIconInfo()->m_icon[ ICON_DEMORALIZED ])
 			{
 
-				Int frameWidth = getIconInfo()->m_icon[ ICON_DEMORALIZED ]->getCurrentFrameWidth();
-				Int frameHeight = getIconInfo()->m_icon[ ICON_DEMORALIZED ]->getCurrentFrameHeight();
+				Int frameWidth = worldIconScaled( getIconInfo()->m_icon[ ICON_DEMORALIZED ]->getCurrentFrameWidth() );
+				Int frameHeight = worldIconScaled( getIconInfo()->m_icon[ ICON_DEMORALIZED ]->getCurrentFrameHeight() );
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 				// adjust the width to be a % of the health bar region size
@@ -3454,8 +3455,8 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 				Int barWidth = healthBarRegion->hi.x - healthBarRegion->lo.x;
 				Int barHeight = healthBarRegion->hi.y - healthBarRegion->lo.y;
 
-				Int frameWidth = getIconInfo()->m_icon[ ICON_CARBOMB ]->getCurrentFrameWidth();
-				Int frameHeight = getIconInfo()->m_icon[ ICON_CARBOMB ]->getCurrentFrameHeight();
+				Int frameWidth = worldIconScaled( getIconInfo()->m_icon[ ICON_CARBOMB ]->getCurrentFrameWidth() );
+				Int frameHeight = worldIconScaled( getIconInfo()->m_icon[ ICON_CARBOMB ]->getCurrentFrameHeight() );
 
 				// adjust the width to be a % of the health bar region size
 				Int size = REAL_TO_INT( barWidth * 0.5f );
@@ -3531,8 +3532,8 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 						Int barWidth = healthBarRegion->hi.x - healthBarRegion->lo.x;
 						Int barHeight = healthBarRegion->hi.y - healthBarRegion->lo.y;
 
-						Int frameWidth = getIconInfo()->m_icon[ ICON_BOMB_TIMED ]->getCurrentFrameWidth();
-						Int frameHeight = getIconInfo()->m_icon[ ICON_BOMB_TIMED ]->getCurrentFrameHeight();
+						Int frameWidth = worldIconScaled( getIconInfo()->m_icon[ ICON_BOMB_TIMED ]->getCurrentFrameWidth() );
+						Int frameHeight = worldIconScaled( getIconInfo()->m_icon[ ICON_BOMB_TIMED ]->getCurrentFrameHeight() );
 
 						// adjust the width to be a % of the health bar region size
 						Int size = REAL_TO_INT( barWidth * 0.65f );
@@ -3570,8 +3571,8 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 						Int barWidth = healthBarRegion->hi.x - healthBarRegion->lo.x;
 						Int barHeight = healthBarRegion->hi.y - healthBarRegion->lo.y;
 
-						Int frameWidth = getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->getCurrentFrameWidth();
-						Int frameHeight = getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->getCurrentFrameHeight();
+						Int frameWidth = worldIconScaled( getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->getCurrentFrameWidth() );
+						Int frameHeight = worldIconScaled( getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->getCurrentFrameHeight() );
 
 
 						// adjust the width to be a % of the health bar region size
@@ -3636,8 +3637,8 @@ void Drawable::drawDisabled(const IRegion2D* healthBarRegion)
 		{
 			Int barHeight = healthBarRegion->hi.y - healthBarRegion->lo.y;
 
-			Int frameWidth = getIconInfo()->m_icon[ ICON_DISABLED ]->getCurrentFrameWidth();
-			Int frameHeight = getIconInfo()->m_icon[ ICON_DISABLED ]->getCurrentFrameHeight();
+			Int frameWidth = worldIconScaled( getIconInfo()->m_icon[ ICON_DISABLED ]->getCurrentFrameWidth() );
+			Int frameHeight = worldIconScaled( getIconInfo()->m_icon[ ICON_DISABLED ]->getCurrentFrameHeight() );
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 			// adjust the width to be a % of the health bar region size
@@ -3807,7 +3808,7 @@ void Drawable::drawCaption( const IRegion2D *healthBarRegion )
 		yPos = screen.y - 1;
 
 		TheDisplay->drawFillRect(xPos, yPos, width + 2,height + 2, GameMakeColor(0,0,0,125));
-		TheDisplay->drawOpenRect(xPos, yPos, width + 2,height + 2, 1.0, GameMakeColor(20,20,20,255));
+		TheDisplay->drawOpenRect(xPos, yPos, width + 2,height + 2, static_cast<Real>(worldIconScaled(1)), GameMakeColor(20,20,20,255));
 	}
 
 	// draw the text
@@ -3840,7 +3841,7 @@ void Drawable::drawVeterancy( const IRegion2D *healthBarRegion )
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 	Real objScale = scale * 1.55f;
 #else
-	Real objScale = 1.0f;
+	Real objScale = getWorldIconScale();
 #endif
 
 
@@ -3977,15 +3978,16 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 		Real healthBoxWidth = healthBarRegion->hi.x - healthBarRegion->lo.x;
 
 		Real healthBoxHeight = max(3, healthBarRegion->hi.y - healthBarRegion->lo.y);
-		Real healthBoxOutlineSize = 1.0f;
+		const Int outlineInset = worldIconScaled(1);
+		Real healthBoxOutlineSize = static_cast<Real>(outlineInset);
 
 		// draw the health box outline
 		TheDisplay->drawOpenRect( healthBarRegion->lo.x, healthBarRegion->lo.y, healthBoxWidth, healthBoxHeight,
 															healthBoxOutlineSize, outlineColor );
 
 		// draw a filled bar for the health
-		TheDisplay->drawFillRect( healthBarRegion->lo.x + 1, healthBarRegion->lo.y + 1,
-															(healthBoxWidth - 2) * healthRatio, healthBoxHeight - 2,
+		TheDisplay->drawFillRect( healthBarRegion->lo.x + outlineInset, healthBarRegion->lo.y + outlineInset,
+															(healthBoxWidth - 2 * outlineInset) * healthRatio, healthBoxHeight - 2 * outlineInset,
 															color );
 	}
 

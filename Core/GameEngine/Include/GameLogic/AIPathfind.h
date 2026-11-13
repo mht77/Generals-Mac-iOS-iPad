@@ -52,7 +52,11 @@ class PathfindCell;
 #undef RETAIL_COMPATIBLE_PATHFINDING_ALLOCATION
 #endif
 
-  typedef UnsignedShort zoneStorageType;
+// GeneralsX @bugfix Mohammad 31/10/2026 Zone ids were 14 bits wide, which large maps overflow.
+constexpr const UnsignedInt PATHFIND_ZONE_BITS = 24;
+constexpr const UnsignedInt PATHFIND_MAX_ZONES = (1u << PATHFIND_ZONE_BITS) - 1;
+
+typedef UnsignedInt zoneStorageType;
 
 
 //----------------------------------------------------------------------------------------------------------
@@ -212,15 +216,22 @@ public:
 #if RETAIL_COMPATIBLE_PATHFINDING
 	static void forceCleanPathFindCellInfos();
 #endif
-	static void allocateCellInfos();
+	static void allocateCellInfos(UnsignedInt count);
 	static void releaseCellInfos();
+	static UnsignedInt getPoolSizeForCellCount(UnsignedInt pathfindCellCount);
+	static void resizeCellInfosForMap(UnsignedInt pathfindCellCount);
 
 	static PathfindCellInfo * getACellInfo(PathfindCell *cell, const ICoord2D &pos);
 	static void releaseACellInfo(PathfindCellInfo *theInfo);
 
+	/// Retail-size maps keep retail's 16-bit wraparound of A* costs.
+	static void setWideCosts(Bool wide) { s_costMask = wide ? 0xFFFFFFFFu : 0xFFFFu; }
+
 protected:
 	static PathfindCellInfo *s_infoArray;
+	static UnsignedInt s_infoArraySize;
 	static PathfindCellInfo *s_firstFree;							///<
+	static UnsignedInt s_costMask;
 
 
 	PathfindCellInfo *m_nextOpen, *m_prevOpen;						///< for A* "open" list, shared by closed list
@@ -228,7 +239,8 @@ protected:
 	PathfindCellInfo *m_pathParent;												///< "parent" cell from pathfinder
 	PathfindCell *m_cell;															///< Cell this info belongs to currently.
 
-	UnsignedShort m_totalCost, m_costSoFar;	///< cost estimates for A* search
+	// GeneralsX @bugfix Mohammad 03/11/2026 Long searches on large maps overflow 16-bit costs; writes are masked by s_costMask.
+	UnsignedInt m_totalCost, m_costSoFar;	///< cost estimates for A* search
 
 	/// have to include cell's coordinates, since cells are often accessed via pointer only
 	ICoord2D m_pos;
@@ -378,8 +390,8 @@ public:
 
 	inline UnsignedInt getTotalCostDifference(PathfindCell& other) const;
 
-	inline void setCostSoFar(UnsignedInt cost) { if( m_info ) m_info->m_costSoFar = cost;}
-	inline void setTotalCost(UnsignedInt cost) { if( m_info ) m_info->m_totalCost = cost;}
+	inline void setCostSoFar(UnsignedInt cost) { if( m_info ) m_info->m_costSoFar = cost & PathfindCellInfo::s_costMask;}
+	inline void setTotalCost(UnsignedInt cost) { if( m_info ) m_info->m_totalCost = cost & PathfindCellInfo::s_costMask;}
 
 	void setParentCell(PathfindCell* parent);
 	void clearParentCell();
@@ -416,11 +428,11 @@ private:
 	UnsignedInt m_blockedByAlly : 1;          ///< True if this cell is blocked by an allied unit.
 	UnsignedInt m_obstacleIsFence : 1;        ///< True if occupied by a fence.
 	UnsignedInt m_obstacleIsTransparent : 1;  ///< True if obstacle is transparent (undefined if obstacleid is invalid)
+	UnsignedInt m_aircraftGoal : 1;           ///< This is an aircraft goal cell.
+	UnsignedInt m_pinched : 1;                ///< This cell is surrounded by obstacle cells.
 
-	zoneStorageType m_zone : 14;              ///< Zone. Each zone is a set of adjacent terrain type.  If from & to in the same zone, you can successfully pathfind.  If not,
+	UnsignedInt m_zone : PATHFIND_ZONE_BITS;  ///< Zone. Each zone is a set of adjacent terrain type.  If from & to in the same zone, you can successfully pathfind.  If not,
 	                                          /// you still may be able to if you can cross multiple terrain types.
-	UnsignedShort m_aircraftGoal : 1;         ///< This is an aircraft goal cell.
-	UnsignedShort m_pinched : 1;              ///< This cell is surrounded by obstacle cells.
 	UnsignedByte m_type : 4;                  ///< what type of cell terrain this is.
 	UnsignedByte m_flags : 4;                 ///< what type of units are in or moving through this cell.
 	UnsignedByte m_connectsToLayer : 4;       ///< This cell can pathfind onto this layer, if > LAYER_TOP.
@@ -591,9 +603,9 @@ private:
 	ZoneBlock			**m_zoneBlocks;						///< Zone blocks as a matrix - contains matrix indexing into the map.
 	ICoord2D			m_zoneBlockExtent;				///< Zone block extents. Not the same scale as the pathfind extents.
 
-	UnsignedShort m_maxZone;								///< Max zone used.
+	UnsignedInt m_maxZone;									///< Max zone used.
 	UnsignedInt		m_nextFrameToCalculateZones;		///< When should I recalculate, next?.
-	UnsignedShort m_zonesAllocated;
+	UnsignedInt m_zonesAllocated;
 	zoneStorageType *m_groundCliffZones;
 	zoneStorageType *m_groundWaterZones;
 	zoneStorageType *m_groundRubbleZones;
@@ -662,6 +674,8 @@ private:
 		Path *originalPath, Bool blocked ) override;
 
 public:
+	/// Maps beyond retail size have no retail replays to keep in sync.
+	static Bool isBeyondRetailMap();
 	Pathfinder();
 	~Pathfinder() ;
 

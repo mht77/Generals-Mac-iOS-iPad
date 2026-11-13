@@ -1,0 +1,207 @@
+INI:FactionAmericaNavalGeneral
+"USA Naval General"
+END
+
+SIDE:AmericaNavalGeneral
+"USA Naval General"
+END
+
+TOOLTIP:BioStrategyLong_AmericaNavalGeneral
+"Controls the rivers with a fleet built at shipyards on the shore."
+END
+
+GUI:BioFeatures_AmericaNavalGeneral
+"Shipyard   PT Boat   Amphibious Transport   Battleship   Standard USA arsenal"
+END
+
+OBJECT:Navy_AmericaShipyard
+"Shipyard"
+END
+
+CONTROLBAR:ConstructNavy_AmericaShipyard
+"&Shipyard"
+END
+
+CONTROLBAR:ToolTipNavyBuildShipyard
+"Builds boats. Place it at the shore with its front facing the water."
+END
+
+CONTROLBAR:ConstructNavy_AmericaPTBoat
+"&PT Boat"
+END
+
+CONTROLBAR:ToolTipNavyBuildPTBoat
+"Fast patrol boat with a machine gun."
+END
+
+OBJECT:Navy_AmericaAmphibiousTransport
+"Amphibious Transport"
+END
+
+OBJECT:Navy_AmericaBattleship
+"Battleship"
+END
+
+CONTROLBAR:ConstructNavy_AmericaAmphibiousTransport
+"&Amphibious Transport"
+END
+
+CONTROLBAR:ToolTipNavyBuildAmphibiousTransport
+"Carries 8 infantry or vehicles across rivers and lands them on any shore."
+END
+
+CONTROLBAR:ConstructNavy_AmericaBattleship
+"&Battleship"
+END
+
+CONTROLBAR:ToolTipNavyBuildBattleship
+"Heavy gunship. Long-range shells against ground targets and structures. Slow."
+END
+
+INI:FactionChinaNavalGeneral
+"China Naval General"
+END
+
+SIDE:ChinaNavalGeneral
+"China Naval General"
+END
+
+TOOLTIP:BioStrategyLong_ChinaNavalGeneral
+"Holds the rivers with Gattling gunboats and Inferno artillery boats."
+END
+
+GUI:BioFeatures_ChinaNavalGeneral
+"Shipyard   Gattling Gunboat   Amphibious Transport   Inferno Boat   Standard China arsenal"
+END
+
+INI:FactionGLANavalGeneral
+"GLA Naval General"
+END
+
+SIDE:GLANavalGeneral
+"GLA Naval General"
+END
+
+TOOLTIP:BioStrategyLong_GLANavalGeneral
+"Raids the rivers with cheap armed boats and rocket trawlers."
+END
+
+GUI:BioFeatures_GLANavalGeneral
+"Shipyard   Raider Boat   Amphibious Transport   Rocket Boat   Standard GLA arsenal"
+END
+
+OBJECT:Navy_ChinaGunboat
+"Gattling Gunboat"
+END
+
+OBJECT:Navy_ChinaInfernoBoat
+"Inferno Boat"
+END
+
+OBJECT:Navy_GLARaiderBoat
+"Raider Boat"
+END
+
+OBJECT:Navy_GLARocketBoat
+"Rocket Boat"
+END
+
+CONTROLBAR:ConstructNavy_ChinaGunboat
+"&Gattling Gunboat"
+END
+
+CONTROLBAR:ToolTipNavyBuildChinaGunboat
+"Patrol boat with a Gattling cannon. Hits ground and air targets."
+END
+
+CONTROLBAR:ConstructNavy_ChinaInfernoBoat
+"&Inferno Boat"
+END
+
+CONTROLBAR:ToolTipNavyBuildChinaInfernoBoat
+"Artillery boat firing incendiary shells at ground targets."
+END
+
+CONTROLBAR:ConstructNavy_GLARaiderBoat
+"&Raider Boat"
+END
+
+CONTROLBAR:ToolTipNavyBuildGLARaiderBoat
+"Cheap, fast boat with a machine gun."
+END
+
+CONTROLBAR:ConstructNavy_GLARocketBoat
+"R&ocket Boat"
+END
+
+CONTROLBAR:ToolTipNavyBuildGLARocketBoat
+"Trawler armed with a rocket rack against vehicles and structures."
+END
+
+Color:DarkBlue
+"Dark Blue"
+END
+
+Color:Black
+"Black"
+END
+
+Color:White
+"White"
+END
+
+Color:Brown
+"Brown"
+END
+
+Color:Maroon
+"Maroon"
+END
+
+INI:FactionAmericaElite
+"USA Elite"
+END
+
+SIDE:FactionAmerica
+"USA Elite"
+END
+
+TOOLTIP:BioStrategyLong_AmericaElite
+"The best of every USA general: laser armor and defenses, the Air Force's jets and powers, the Super Weapon General's Aurora Alpha and Particle Cannon, and a fleet."
+END
+
+GUI:BioFeatures_AmericaElite
+"Laser Crusader   Laser Turret   King Raptor   Aurora Alpha   Spectre   Carpet Bomb   Shipyard"
+END
+
+INI:FactionChinaElite
+"China Elite"
+END
+
+SIDE:FactionChina
+"China Elite"
+END
+
+TOOLTIP:BioStrategyLong_ChinaElite
+"The best of every China general: the Tank General's armor, the Nuke General's air force and weapons, the Infantry General's Minigunners, and a fleet."
+END
+
+GUI:BioFeatures_ChinaElite
+"Emperor Overlord   Nuke Cannon   Nuke MiG   Minigunner   Nuclear Carpet Bomb   Tank Drop   Shipyard"
+END
+
+INI:FactionGLAElite
+"GLA Elite"
+END
+
+SIDE:FactionGLA
+"GLA Elite"
+END
+
+TOOLTIP:BioStrategyLong_GLAElite
+"The best of every GLA general: camouflaged Stealth infantry, the Toxin General's Anthrax Gamma weapons, the Demolition General's traps, and a fleet."
+END
+
+GUI:BioFeatures_GLAElite
+"Camouflaged infantry   Toxin Tractor   Anthrax Gamma   Scud Storm   GPS Scrambler   Shipyard"
+END

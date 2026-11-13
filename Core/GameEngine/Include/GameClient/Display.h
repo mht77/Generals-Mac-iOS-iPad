@@ -28,6 +28,9 @@
 
 #pragma once
 
+#include <cmath>
+
+#include "Common/GameDefines.h"
 #include "Common/SubsystemInterface.h"
 #include "GameClient/Color.h"
 #include "GameClient/GameFont.h"
@@ -226,6 +229,68 @@ protected:
 
 // the singleton
 extern Display *TheDisplay;
+
+/// Display size relative to the 800x600 design resolution, for HUD art and line widths drawn at fixed pixel sizes.
+inline Real getUIScale()
+{
+	if( TheDisplay == nullptr )
+		return 1.0f;
+	const Real w = (Real)TheDisplay->getWidth() / (Real)DEFAULT_DISPLAY_WIDTH;
+	const Real h = (Real)TheDisplay->getHeight() / (Real)DEFAULT_DISPLAY_HEIGHT;
+	return w < h ? w : h;
+}
+
+/// Placement of a 4:3 design layout on the display.
+struct UICanvas
+{
+	Real scaleX;
+	Real scaleY;
+	Int originX;	///< left edge of the layout on the display
+	Int width;		///< layout width on the display
+};
+
+/// On displays wider than the design aspect the layout keeps its shape: scaled by height and
+/// centered. At the design aspect or taller it fills the display, as the original game does.
+inline UICanvas getUICanvas( Int designWidth = DEFAULT_DISPLAY_WIDTH, Int designHeight = DEFAULT_DISPLAY_HEIGHT )
+{
+	UICanvas canvas = { 1.0f, 1.0f, 0, designWidth };
+	if( TheDisplay == nullptr || designWidth <= 0 || designHeight <= 0 )
+		return canvas;
+
+	const Int displayWidth = (Int)TheDisplay->getWidth();
+	const Int displayHeight = (Int)TheDisplay->getHeight();
+	canvas.scaleX = (Real)displayWidth / (Real)designWidth;
+	canvas.scaleY = (Real)displayHeight / (Real)designHeight;
+	canvas.width = displayWidth;
+
+	// integer compare so an exact 4:3 display takes the untouched path
+	if( (Int64)displayWidth * designHeight > (Int64)displayHeight * designWidth )
+	{
+		canvas.scaleX = canvas.scaleY;
+		canvas.width = (Int)( designWidth * canvas.scaleX );
+		canvas.originX = ( displayWidth - canvas.width ) / 2;
+	}
+	return canvas;
+}
+
+/// Converts a pixel size given at the 800x600 design resolution to the current display, never below 1.
+inline Int uiScaled( Int designPixels )
+{
+	const Int scaled = (Int)( designPixels * getUIScale() + 0.5f );
+	return scaled > 0 ? scaled : 1;
+}
+
+/// Icons attached to units (heal, veterancy, pips) grow slower than the display so they stay small next to the units at high resolutions.
+inline Real getWorldIconScale()
+{
+	return std::pow( getUIScale(), 0.7f );
+}
+
+inline Int worldIconScaled( Int designPixels )
+{
+	const Int scaled = (Int)( designPixels * getWorldIconScale() + 0.5f );
+	return scaled > 0 ? scaled : 1;
+}
 
 extern void StatDebugDisplay( DebugDisplayInterface *dd, void *, FILE *fp = nullptr );
 

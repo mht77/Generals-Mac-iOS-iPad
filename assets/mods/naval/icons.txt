@@ -1,0 +1,12 @@
+; Command bar icons rendered from the models (scripts/tooling/mods/render_icons.py). Each icon is a 60x48 button
+; <Name> and a 120x96 portrait <Name>_L in Art\Textures\<Atlas>.tga. The battleship keeps retail's SABattleship.
+Atlas NVUserInterface512
+Icon NVShipyard        NVShipyard Yaw 150 Pitch 35
+Icon NVPTBoat          AVPTBoat   Yaw 215 Pitch 28 Color 40,90,210
+Icon NVTransportUSA    AVAmphib   Yaw 215 Pitch 30 Color 40,90,210
+Icon NVGunboat         AVPTBoat   Yaw 215 Pitch 28 Color 200,30,30
+Icon NVInfernoBoat     CVTugboat  Yaw 215 Pitch 28
+Icon NVTransportChina  AVAmphib   Yaw 215 Pitch 30 Color 200,30,30
+Icon NVRaiderBoat      CVjunk     Yaw 215 Pitch 25
+Icon NVRocketBoat      CVtrowler  Yaw 215 Pitch 25
+Icon NVTransportGLA    AVAmphib   Yaw 215 Pitch 30 Color 60,150,40

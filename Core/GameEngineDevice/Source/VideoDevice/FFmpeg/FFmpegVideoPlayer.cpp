@@ -325,7 +325,7 @@ FFmpegVideoStream::FFmpegVideoStream(FFmpegFile* file)
 	// Start audio playback
 	// GeneralsX @bugfix fbraz3 23/04/2026 Ensure video stream starts with audible gain even after prior source reuse.
 	// Issue: https://github.com/fbraz3/GeneralsX/issues/38
-	audioStream->setVolume(1.0f);
+	audioStream->setVolume(TheAudio ? TheAudio->getVolume(AudioAffect_Speech) : 1.0f);
 	audioStream->play();
 #endif
 

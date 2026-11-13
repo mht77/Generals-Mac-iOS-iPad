@@ -150,7 +150,15 @@ void W3DGadgetHorizontalSliderImageDraw( GameWindow *window,
 
 	SliderData *s = (SliderData *)window->winGetUserData();
 
-	Real xMulti = INT_TO_REAL(TheDisplay->getWidth()) / DEFAULT_DISPLAY_WIDTH;
+	// GeneralsX @bugfix Claude 05/07/2026 Sliders declared with IMAGE status but
+	// no real images (e.g. "IMAGE: NoImage" in ExtrasMenu.wnd) reach this draw
+	// function with null image pointers; drawing then dereferences null and
+	// crashes. Bail out like W3DGadgetHorizontalSliderDraw does.
+	if( fillSquare == nullptr || blankSquare == nullptr ||
+			highlightSquare == nullptr || s == nullptr )
+		return;
+
+	Real xMulti = getUICanvas().scaleX;
 
 	// figure out how many boxes we draw for this slider
 	Int numBoxes = 0;
@@ -229,8 +237,9 @@ void W3DGadgetHorizontalSliderImageDrawB( GameWindow *window,
 
 	SliderData *s = (SliderData *)window->winGetUserData();
 
-	Real xMulti = INT_TO_REAL(TheDisplay->getWidth()) / DEFAULT_DISPLAY_WIDTH;
-	Real yMulti = INT_TO_REAL(TheDisplay->getHeight()) / DEFAULT_DISPLAY_HEIGHT;
+	const UICanvas canvas = getUICanvas();
+	Real xMulti = canvas.scaleX;
+	Real yMulti = canvas.scaleY;
 	// get image offset
 	xOffset = instData->m_imageOffset.x;
 	yOffset = instData->m_imageOffset.y;

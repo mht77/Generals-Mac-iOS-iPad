@@ -274,7 +274,15 @@ void PopulatePlayerTemplateComboBox(Int comboBox, GameWindow *comboArray[], Game
 
 		seenSides.insert(side);
 
-		newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch(side), def->getColor());
+		// GeneralsX @feature Mohammad 08/11/2026 A mod can rename a faction without touching its side's label.
+		AsciiString factionLabel;
+		factionLabel.format("SIDE:%s", fac->getName().str());
+		Bool hasFactionLabel = FALSE;
+		UnicodeString sideText = TheGameText->fetch(factionLabel.str(), &hasFactionLabel);
+		if (!hasFactionLabel)
+			sideText = TheGameText->fetch(side);
+
+		newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], sideText, def->getColor());
 		GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void *)c);
 	}
 	seenSides.clear();

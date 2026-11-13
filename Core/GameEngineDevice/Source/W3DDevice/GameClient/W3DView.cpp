@@ -44,6 +44,7 @@
 #include "Common/GameUtility.h"
 #include "Common/GlobalData.h"
 #include "Common/Module.h"
+#include "Common/OptionPreferences.h"
 #include "Common/Radar.h"
 #include "Common/RandomValue.h"
 #include "Common/ThingTemplate.h"
@@ -593,7 +594,8 @@ Real W3DView::calcCameraAreaOffset(Real maxEdgeZ)
 	center.y = Vector3::Find_Y_At_Z(maxEdgeZ, rayStart, rayEnd);
 
 	const Bool isLookingDown = rayStart.Z >= rayEnd.Z;
-	const Real height = isLookingDown ? getHeight() : 0.0f;
+	// GeneralsX @tweak Claude 13/11/2026 Measured to the control bar's top edge, or the map's border could not be scrolled out from behind it.
+	const Real height = isLookingDown ? getUncoveredHeight() : 0.0f;
 	screen.y = height + m_originY;
 	getPickRay(&screen, &rayStart, &rayEnd);
 
@@ -2233,7 +2235,8 @@ void W3DView::setCameraHeightAboveGroundLimitsToDefault(Real heightScale)
 {
 	// TheSuperHackers @fix Mauller Adjust the camera height to compensate for the screen aspect ratio
 	Real baseAspectRatio = (Real)DEFAULT_DISPLAY_WIDTH / (Real)DEFAULT_DISPLAY_HEIGHT;
-	Real currentAspectRatio = (Real)TheTacticalView->getWidth() / (Real)TheTacticalView->getHeight();
+	// GeneralsX @tweak Claude 13/11/2026 A view that runs on behind a centered control bar keeps the limits of the part above it.
+	Real currentAspectRatio = (Real)TheTacticalView->getWidth() / (Real)TheTacticalView->getUncoveredHeight();
 	Real aspectRatioScale = 0.0f;
 
 	if (currentAspectRatio > baseAspectRatio)
@@ -2245,7 +2248,11 @@ void W3DView::setCameraHeightAboveGroundLimitsToDefault(Real heightScale)
 		aspectRatioScale = fabs(( 1 - ( baseAspectRatio - currentAspectRatio) ));
 	}
 
-	m_maxHeightAboveGround = TheGlobalData->m_maxCameraHeight * aspectRatioScale * heightScale;
+	// GeneralsX @feature Claude 05/07/2026 User-configurable extra zoom out
+	// (CameraZoomOutFactor in Options.ini). Applied to the max clamp only so the
+	// min zoom and scripted camera moves keep retail behavior.
+	OptionPreferences prefs;
+	m_maxHeightAboveGround = TheGlobalData->m_maxCameraHeight * aspectRatioScale * heightScale * prefs.getCameraZoomOutFactor();
 	m_minHeightAboveGround = TheGlobalData->m_minCameraHeight * aspectRatioScale;
 
 	if (m_minHeightAboveGround > m_maxHeightAboveGround)

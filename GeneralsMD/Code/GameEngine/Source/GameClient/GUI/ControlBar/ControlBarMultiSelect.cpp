@@ -59,6 +59,27 @@ void ControlBar::resetCommonCommandData()
 
 }
 
+// GeneralsX @feature Mohammad 08/11/2026 Generals' copies of a button (Lazr_ drones vs the plain ones) count as one
+// command, so a mixed selection keeps it.
+static Bool isSameCommand( const CommandButton *a, const CommandButton *b )
+{
+	if( a == b )
+		return TRUE;
+	if( a == nullptr || b == nullptr )
+		return FALSE;
+	return a->getCommandType() == b->getCommandType()
+		&& a->getOptions() == b->getOptions()
+		&& (const ThingTemplate *)a->getThingTemplate() == (const ThingTemplate *)b->getThingTemplate()
+		&& a->getUpgradeTemplate() == b->getUpgradeTemplate()
+		&& a->getSpecialPowerTemplate() == b->getSpecialPowerTemplate()
+		&& a->getWeaponSlot() == b->getWeaponSlot()
+		&& a->getMaxShotsToFire() == b->getMaxShotsToFire()
+		&& a->getScienceVec() == b->getScienceVec()
+		&& a->getRadiusCursorType() == b->getRadiusCursorType()
+		&& a->getCursorName() == b->getCursorName()
+		&& a->getInvalidCursorName() == b->getInvalidCursorName();
+}
+
 //-------------------------------------------------------------------------------------------------
 /** add the common commands of this drawable to the common command set */
 //-------------------------------------------------------------------------------------------------
@@ -171,7 +192,7 @@ void ControlBar::addCommonCommands( Drawable *draw, Bool firstDrawable )
 				// set the command into the control
 				setControlCommand( m_commandWindows[ i ], command );
 			}
-			else if( command != m_commonCommands[ i ] && !attackMove )
+			else if( !isSameCommand( command, m_commonCommands[ i ] ) && !attackMove )
 			{
 				//
 				// if this command does not match the command that is in the common command set then

@@ -74,7 +74,8 @@ public:
 		ResolutionFontSizeMethod_Strict, // Uses a strict scaling method. Width and height are strictly bounded on upscales. Works well for accurate UI layouts and with large resolutions.
 		ResolutionFontSizeMethod_Balanced, // Uses a balanced scaling method. Width and height are evenly weighted for upscales. Works well for the original Game UI and with large resolutions.
 
-		ResolutionFontSizeMethod_Default = ResolutionFontSizeMethod_ClassicNoCeiling,
+		// GeneralsX @tweak Claude 13/11/2026 Strict equals ClassicNoCeiling up to 4:3 and follows the centered layout's scale on wider displays.
+		ResolutionFontSizeMethod_Default = ResolutionFontSizeMethod_Strict,
 	};
 
 	typedef std::list<AsciiString> StringList; // Used for our font file names that we want to load

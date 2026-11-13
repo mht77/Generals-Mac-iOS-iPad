@@ -151,6 +151,8 @@ public:
 	TextDrawData m_imeCompositeText;///< IME composite text colors
 
   ICoord2D	m_imageOffset;		 // dx, dy for blitting bkgnd images
+	ICoord2D m_canvasImageOffset;	///< where the background image sits inside a window that was widened past the 4:3 layout
+	ICoord2D m_canvasImageSize;		///< zero when the image simply fills the window
 
 	GameFont *m_font;								 // font which this window should use
 

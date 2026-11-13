@@ -3815,12 +3815,18 @@ void ControlBar::hideSpecialPowerShortcut()
 
 void ControlBar::setFullViewportHeight()
 {
+	TheTacticalView->setUncoveredHeightScale(1.0f);
 	TheTacticalView->setHeight(TheDisplay->getHeight());
 }
 
 void ControlBar::setScaledViewportHeight()
 {
-	TheTacticalView->setHeight(TheDisplay->getHeight() * TheGlobalData->m_viewportHeightScale);
+	// GeneralsX @feature Claude 13/11/2026 The centered control bar does not span a wider
+	// display, so the world has to reach the bottom edge either side of it.
+	const Bool behindControlBar = getUICanvas().originX > 0;
+	const Real scale = TheGlobalData->m_viewportHeightScale;
+	TheTacticalView->setUncoveredHeightScale(behindControlBar ? scale : 1.0f);
+	TheTacticalView->setHeight(TheDisplay->getHeight() * (behindControlBar ? 1.0f : scale));
 }
 
 // GeneralsX @bugfix w1semannn 07/06/2026 Fix tooltip height clipping with Unicode fonts (Issue #153)
@@ -3834,8 +3840,13 @@ GameFont *ControlBar::overrideTooltipGadgetFont( GameWindow *win )
 	if( TheGlobalLanguageData && TheGlobalLanguageData->m_unicodeFontName.isNotEmpty() )
 		fontName = TheGlobalLanguageData->m_unicodeFontName;
 
-	// Get the font from the font library (12pt, not bold)
-	GameFont *newFont = TheFontLibrary->getFont( fontName, 12, FALSE );
+	// Get the font from the font library (12pt at design resolution, not bold)
+	// GeneralsX @bugfix Claude 07/07/2026 Scale for resolution: the hardcoded 12pt
+	// rendered microscopic text inside the resolution-scaled popup box.
+	Int pointSize = 12;
+	if( TheGlobalLanguageData )
+		pointSize = TheGlobalLanguageData->adjustFontSize( pointSize );
+	GameFont *newFont = TheFontLibrary->getFont( fontName, pointSize, FALSE );
 	if( !newFont )
 		return nullptr;
 

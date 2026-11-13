@@ -496,10 +496,13 @@ int main(int argc, char* argv[])
 		// Create SDL3 window with Vulkan support
 		fprintf(stderr, "INFO: Creating SDL3 Vulkan window...\n");
 		Uint32 windowFlags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;  // Start hidden, show after D3D init
-#if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
-		// Request a native-resolution Metal drawable (e.g. 2868x1320 instead of the
-		// 956x440 point size). Without this the swapchain renders at point size and
-		// the display upscales 3x, visibly blurring textures and terrain.
+#if defined(__APPLE__)
+		// Request a native-resolution Metal drawable instead of the point size.
+		// Without this the swapchain renders at point size and the compositor
+		// upscales (3x on iPhone, 2x on Retina Macs), visibly blurring the image.
+		// On macOS the window is sized in points = resolution / pixelDensity in
+		// SDL3_ApplyWindowModeForRenderConfig, and mouse coordinates are mapped
+		// through the same density in SDL3Mouse::scaleMouseCoordinates.
 		windowFlags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #endif
 		TheSDL3Window = SDL_CreateWindow(

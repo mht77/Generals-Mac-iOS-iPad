@@ -56,6 +56,19 @@ Utilities for large-scale code refactoring and fixes:
 - `remove_*.py` / `replace_*.py` - Include guard and pragma cleanup
 - `unify_move_files.py` - Move files between Generals/GeneralsMD/Core with CMakeLists.txt updates
 
+#### `tooling/maps/` - Map Tools
+Python 3, standard library only. See [docs/WORKDIR/reports/LARGER_8_PLAYER_MAPS.md](../docs/WORKDIR/reports/LARGER_8_PLAYER_MAPS.md).
+- `scale_map.py` - Create a scaled copy (`--scale`, default 2 per side) of a map from a BIG archive or a `.map` file and install it into the user `Maps` directory
+- `populate.py` - Add trees, rocks and civilian buildings to a scaled map back to source density (used by `scale_map.py`; needs `INIZH.big`)
+- `add_river.py` - Fill a channel with a river (flat water polygon, carving where needed, cliff flags, bridges) and install it as a new map; `--harbor` cuts a ramp and shore pad from a plateau base down to the water, bridge ends are raised so boats pass under, and `--move` relocates a named waypoint out of a course; points are fractions of the map so one course fits every scale
+- `mods/build_mod.py` - Pack a mod source folder (e.g. `assets/mods/naval`) into a BIG for `-mod`; copies and edits retail INI blocks listed in `derive.ini`, composes `models/*.txt`, and appends `strings.str` to the Patch.str overlay
+- `mods/compose_w3d.py` - Build a new W3D model out of rigid meshes of retail models (one pivot per placed mesh, a new HLOD); `--preview` renders a top/side PNG. `build_mod.py` composes every `models/*.txt` spec
+- `mods/render_icons.py` - Render command-bar icons (60x48 button and 120x96 portrait) from W3D models and pack them into a mapped-image atlas; `build_mod.py` runs it for a mod's `icons.txt`. Needs Pillow
+- `mods/skirmish_ai.py` - Give a new faction a skirmish AI: clone a player (scripts + teams) in `SkirmishScripts.scb` and a side in a map's SidesList, renaming teams the way retail generals do and object templates via `--rename`; `embed` copies the retail skirmish AI into a map's own sides with drops and clones from a spec, so a map can carry new factions without growing the shared scb, and gives boats teams of their own that hunt; `check` verifies lossless round-trip
+- `inspect_map.py` - Print map size, tile-table usage and an estimated pathfinding zone count; optional PNG render
+- `check_roundtrip.py` - Verify the map reader/writer is lossless for every map in a BIG archive
+- `bigfile.py`, `mapfile.py`, `terrain.py` - BIG, RefPack, chunk and terrain parsing used by the tools above
+
 ### `qa/` - Quality Assurance & Testing
 
 #### `qa/smoke/` - Smoke Tests

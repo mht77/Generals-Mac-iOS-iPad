@@ -222,7 +222,11 @@ void AISkirmishPlayer::processBaseBuilding()
 				}
 				continue;
 			}
-			if (TheBuildAssistant->canMakeUnit(dozer, bldgPlan)!=CANMAKE_OK) {
+			// GeneralsX @bugfix Mohammad 03/11/2026 Retail checks the plan chosen so far (null on the first pass), so
+			// automatic entries rarely get built. Kept for replay compatibility; shore buildings, which only the
+			// naval mod's build lists use, are checked against their own plan.
+			const ThingTemplate *checkPlan = curPlan->isBuildOnShore() ? curPlan : bldgPlan;
+			if (TheBuildAssistant->canMakeUnit(dozer, checkPlan)!=CANMAKE_OK) {
 				if (info->isBuildable()) {
 					AsciiString bldgName = info->getTemplateName();
 					bldgName.concat(" - Dozer unable to build - money or technology missing.");

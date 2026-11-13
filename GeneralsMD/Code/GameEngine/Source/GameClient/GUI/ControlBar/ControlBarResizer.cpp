@@ -180,8 +180,9 @@ void ControlBarResizer::sizeWindowsAlt()
 {
 	ResizerWindowList::iterator it = m_resizerWindowsList.begin();
 	GameWindow *win = nullptr;
-	Real x = (Real)TheDisplay->getWidth() / DEFAULT_DISPLAY_WIDTH;
-	Real y = (Real)TheDisplay->getHeight() / DEFAULT_DISPLAY_HEIGHT;
+	const UICanvas canvas = getUICanvas();
+	Real x = canvas.scaleX;
+	Real y = canvas.scaleY;
 	while (it != m_resizerWindowsList.end())
 	{
 		ResizerWindow *rWin = *it;

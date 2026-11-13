@@ -537,7 +537,8 @@ Bool ScriptList::ParseScriptsDataChunk(DataChunkInput &file, DataChunkInfo *info
 	}
 	readInfo.numLists = 0;
 	if (file.parse(&readInfo)) {
-		DEBUG_ASSERTCRASH(readInfo.numLists<MAX_PLAYER_COUNT, ("Read too many, overrun buffer."));
+		// GeneralsX @bugfix Mohammad 03/11/2026 A full buffer of MAX_PLAYER_COUNT lists is valid; the reader stops before overrunning it.
+		DEBUG_ASSERTCRASH(readInfo.numLists<=MAX_PLAYER_COUNT, ("Read too many, overrun buffer."));
 		s_numInReadList = readInfo.numLists;
 		for (i=0; i<s_numInReadList; i++) {
 			s_readLists[i] = readInfo.readLists[i];

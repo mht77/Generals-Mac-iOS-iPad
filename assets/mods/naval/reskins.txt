@@ -1,0 +1,16 @@
+; Naval command centers: copies of the Air Force, Tank and Toxin generals' models with the anchor emblem in place of
+; theirs (build_mod.py). China's is V because NBConYardN is the Nuke General's.
+Reskin ABBtCmdHQA => ABBtCmdHQN
+  Texture ABUAir.tga => ABUNav.tga From textures/NVAnchor.png
+  Texture ZHCA_ABAir.tga => ZHCA_ABNav.tga From textures/NVAnchor.png InvertAlpha
+End
+
+Reskin NBConYardT => NBConYardV
+  Texture NBTank.tga => NBNavy.tga From textures/NVAnchor.png
+  Texture ZHCA_NBTank.tga => ZHCA_NBNavy.tga From textures/NVAnchor.png InvertAlpha
+End
+
+Reskin UBCmdHQC => UBCmdHQN
+  Texture UBGToxin.tga => UBGNaval.tga From textures/NVAnchor.png
+  Texture ZHCA_GToxin.tga => ZHCA_GNaval.tga From textures/NVAnchor.png InvertAlpha
+End

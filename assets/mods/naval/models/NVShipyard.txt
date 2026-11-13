@@ -1,0 +1,8 @@
+; Shipyard: boat shed on land, a gantry crane over the slip mouth, two wooden piers flanking the slip.
+; +X faces the water; the slip is centred on Y 0, where Navy shipyards create boats (X 150).
+Model NVShipyard
+  Piece CBHangar1   X -10  Y 0    Z 0   Rot 90
+  Piece PMCrane     X 85   Y 0    Z 0   Rot 0
+  Piece CBNBoatDoc  X 130  Y 52   Z -3  Rot -90  Skip ALPHA
+  Piece CBNBoatDoc  X 130  Y -52  Z -3  Rot 90   Skip ALPHA
+End

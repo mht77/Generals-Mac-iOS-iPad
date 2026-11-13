@@ -177,6 +177,15 @@ File*		FileSystem::openFile( const Char *filename, Int access, size_t bufferSize
 	USE_PERF_TIMER(FileSystem)
 	File *file = nullptr;
 
+	// GeneralsX @feature Mohammad 08/11/2026 A file shipped in the -mod archive replaces the loose retail file.
+	if ( instance == 0 && (access & File::WRITE) == 0 && TheArchiveFileSystem != nullptr
+		&& TheArchiveFileSystem->isInModArchive( filename ) )
+	{
+		file = TheArchiveFileSystem->openFile( filename, 0, 0 );
+		if ( file != nullptr )
+			return file;
+	}
+
 	if ( TheLocalFileSystem != nullptr )
 	{
 		if (instance != 0)

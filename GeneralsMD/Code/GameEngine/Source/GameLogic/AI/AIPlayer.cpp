@@ -513,6 +513,67 @@ Object *AIPlayer::buildStructureNow(const ThingTemplate *bldgPlan, BuildListInfo
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
+// GeneralsX @feature Mohammad 03/11/2026 A shore building (BuildOnShore, e.g. a shipyard) needs water in front of
+// its production exit, which a build-list spot and angle almost never have. Search square rings outward from pos
+// for the nearest dry spot and facing (16 directions) whose exit lands in water, then run the full legality check.
+// The pathfinder cell types make the pre-filter cheap; the search order is fixed, so every client agrees.
+static Bool findShoreSite(const ThingTemplate *bldgPlan, const Object *dozer, Player *player, Coord3D *pos, Real *angle,
+	Bool *sawWater)
+{
+	*sawWater = FALSE;
+	Coord3D exit;
+	if (!BuildAssistant::getShoreExitPoint(bldgPlan, &exit))
+		return FALSE;
+
+	const Int numAngles = 16;
+	const Real step = 2*PATHFIND_CELL_SIZE_F;
+	const Real limit = 300*PATHFIND_CELL_SIZE_F;
+	const UnsignedInt options = BuildAssistant::CLEAR_PATH | BuildAssistant::TERRAIN_RESTRICTIONS |
+		BuildAssistant::NO_OBJECT_OVERLAP;
+	Pathfinder *pathfinder = TheAI->pathfinder();
+	const Coord3D origin = *pos;
+	Bool found = FALSE;
+	for (Real r = 0; r <= limit && !found; r += step)
+	{
+		const Int count = r > 0 ? REAL_TO_INT(8*r/step) : 1;
+		for (Int k = 0; k < count && !found; ++k)
+		{
+			const Real t = k*step;
+			Coord3D site = origin;
+			if (t < 2*r)      { site.x += -r + t;       site.y += -r; }
+			else if (t < 4*r) { site.x += r;            site.y += -r + (t - 2*r); }
+			else if (t < 6*r) { site.x += r - (t - 4*r); site.y += r; }
+			else              { site.x += -r;           site.y += r - (t - 6*r); }
+
+			const PathfindCell *cell = pathfinder->getClippedCell(LAYER_GROUND, &site);
+			if (cell == nullptr || cell->getType() == PathfindCell::CELL_WATER || cell->getType() == PathfindCell::CELL_CLIFF)
+				continue;
+			site.z = TheTerrainLogic->getGroundHeight(site.x, site.y);
+
+			for (Int a = 0; a < numAngles; ++a)
+			{
+				const Real facing = a*2*PI/numAngles;
+				Coord3D front = site;
+				front.x += exit.x*Cos(facing) - exit.y*Sin(facing);
+				front.y += exit.x*Sin(facing) + exit.y*Cos(facing);
+				const PathfindCell *frontCell = pathfinder->getClippedCell(LAYER_GROUND, &front);
+				if (frontCell == nullptr || frontCell->getType() != PathfindCell::CELL_WATER)
+					continue;
+				*sawWater = TRUE;
+				if (TheBuildAssistant->isLocationLegalToBuild(&site, bldgPlan, facing, options, dozer, player) == LBC_OK)
+				{
+					*pos = site;
+					*angle = facing;
+					found = TRUE;
+					break;
+				}
+			}
+		}
+	}
+	TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback, turn it off.
+	return found;
+}
+
 Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildListInfo *info)
 {
 	// Find a dozer.
@@ -539,6 +600,27 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 		// If there's enemy units or structures, don't build/rebuild.
 		TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback, turn it off.  jba.
 		return nullptr;
+	}
+
+	// GeneralsX @feature Mohammad 03/11/2026 Shore buildings get their own search; remember the site so a rebuild
+	// goes straight back to it.
+	if( bldgPlan->isBuildOnShore() &&
+			TheBuildAssistant->isLocationLegalToBuild( &pos, bldgPlan, angle,
+																								 BuildAssistant::CLEAR_PATH |
+																								 BuildAssistant::TERRAIN_RESTRICTIONS |
+																								 BuildAssistant::NO_OBJECT_OVERLAP,
+																								 dozer, m_player ) != LBC_OK ) {
+		Bool sawWater;
+		if( !findShoreSite( bldgPlan, dozer, m_player, &pos, &angle, &sawWater ) ) {
+			// No water within reach never changes, so stop retrying the full search on dry maps.
+			if( !sawWater )
+				info->setNumRebuilds( 0 );
+			return nullptr;
+		}
+		Coord3D listPos = pos;
+		listPos.z = info->getLocation()->z;
+		info->setLocation( listPos );
+		info->setAngle( angle );
 	}
 
 	// validate the the position to build at is valid

@@ -449,7 +449,7 @@ void W3DInGameUI::draw()
 //-------------------------------------------------------------------------------------------------
 void W3DInGameUI::drawSelectionRegion()
 {
-	Real width = 2.0f;
+	Real width = static_cast<Real>( uiScaled( 2 ) );
 	UnsignedInt color = 0x9933FF33;  //0xAARRGGBB
 
 	TheDisplay->drawOpenRect( m_dragSelectRegion.lo.x,

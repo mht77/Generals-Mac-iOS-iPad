@@ -130,6 +130,9 @@ public:
 	virtual Int getWidth() { return m_width; }
 	virtual void setHeight( Int height ) { m_height = height; }
 	virtual Int getHeight() { return m_height; }
+	/// Fraction of the view height, from the top, that the control bar leaves uncovered.
+	void setUncoveredHeightScale( Real scale ) { m_uncoveredHeightScale = scale; }
+	Int getUncoveredHeight() { return (Int)( getHeight() * m_uncoveredHeightScale ); }
 	virtual void setOrigin( Int x, Int y) { m_originX=x; m_originY=y;}				///< Sets location of top-left view corner on display
 	virtual void getOrigin( Int *x, Int *y) { *x=m_originX; *y=m_originY;}			///< Return location of top-left view corner on display
 
@@ -317,6 +320,7 @@ protected:
 
 	Coord3D m_pos;																							///< Pivot of the camera, in world coordinates
 	Int m_width, m_height;																			///< Dimensions of the view
+	Real m_uncoveredHeightScale;
 	Int m_originX, m_originY;																		///< Location of top/left view corner
 
 	Real m_angle;																								///< Angle at which view has been rotated about the Z axis. Expected normalized

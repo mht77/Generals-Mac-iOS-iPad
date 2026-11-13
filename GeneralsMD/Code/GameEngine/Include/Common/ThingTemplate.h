@@ -427,6 +427,8 @@ public:
 	Real getFenceXOffset() const { return m_fenceXOffset; }  // return fence offset
 
 	Bool isBridge() const { return m_isBridge; }  // return fence offset
+	Bool isBuildOnShore() const { return m_buildOnShore; }
+	Bool isHuntFromWater() const { return m_huntFromWater; }
 	Bool isBridgeLike() const { return isBridge() || isKindOf(KINDOF_WALK_ON_TOP_OF_WALL); }
 
 	// Only Object can ask this.  Everyone else should ask the Object.  In fact, you really should ask the Object everything.
@@ -643,6 +645,7 @@ protected:
 	static void parseArmorTemplateSet( INI* ini, void *instance, void *store, const void* /*userData*/ );
 	static void parseWeaponTemplateSet( INI* ini, void *instance, void *store, const void* /*userData*/ );
 	static void parsePrerequisites( INI* ini, void *instance, void * /*store*/, const void* /*userData*/ );
+	static void parseEquivalentTo( INI* ini, void *instance, void *store, const void* /*userData*/ );
 	static void parseModuleName(INI* ini, void *instance, void* /*store*/, const void* userData);
 	static void parseIntList(INI* ini, void *instance, void* store, const void* userData);
 
@@ -716,6 +719,8 @@ private:
 	// ---- Pointer-sized things
 	ThingTemplate*				m_nextThingTemplate;
 	const ThingTemplate*	m_reskinnedFrom;									///< non nullptr if we were generated via a reskin
+	// GeneralsX @feature Mohammad 08/11/2026 EquivalentTo names after the first, which goes to m_reskinnedFrom.
+	std::vector<const ThingTemplate*>	m_equivalents;
 	const Image *					m_selectedPortraitImage;		/// portrait image when selected (to display in GUI)
 	const Image	*					m_buttonImage;
 
@@ -754,6 +759,10 @@ private:
   Bool          m_maxSimultaneousDeterminedBySuperweaponRestriction; ///< If true, override value in m_maxSimultaneousOfType with value from GameInfo::getSuperweaponRestriction()
 	Bool					m_isPrerequisite;							///< Is this thing considered in a prerequisite for any other thing?
 	Bool					m_isBridge;										///< True if this model is a bridge.
+	// GeneralsX @feature Mohammad 03/11/2026 Shipyards: may overhang water, production exit must be in water.
+	Bool					m_buildOnShore;
+	// GeneralsX @feature Mohammad 03/11/2026 Boats: hunt only victims they can shoot from reachable water.
+	Bool					m_huntFromWater;
  	Bool					m_isBuildFacility;						///< is this the build facility for something? (calculated based on other template's prereqs)
 	Bool					m_isTrainable;								///< Whether or not I can even gain experience
 	Bool          m_enterGuard;									///< Whether or not I can enter objects when guarding

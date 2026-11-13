@@ -146,6 +146,9 @@ public:
 																	 const Coord3D *start, const Coord3D *end, Real angle,
 																	 Player *owningPlayer );
 
+	/// GeneralsX: where a BuildOnShore building's production exit creates units, relative to the building
+	static Bool getShoreExitPoint( const ThingTemplate *build, Coord3D *createPoint );
+
 	/// query if we can build at this location
 	virtual LegalBuildCode isLocationLegalToBuild( const Coord3D *worldPos,
 																								 const ThingTemplate *build,

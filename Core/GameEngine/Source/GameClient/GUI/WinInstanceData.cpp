@@ -141,6 +141,10 @@ void WinInstanceData::init()
 
 	m_imageOffset.x = 0;
 	m_imageOffset.y = 0;
+	m_canvasImageOffset.x = 0;
+	m_canvasImageOffset.y = 0;
+	m_canvasImageSize.x = 0;
+	m_canvasImageSize.y = 0;
 
 	// reset all data for the text display strings and font for window
 	m_font = nullptr;

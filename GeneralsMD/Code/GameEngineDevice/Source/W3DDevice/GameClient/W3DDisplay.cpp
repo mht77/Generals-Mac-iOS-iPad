@@ -45,6 +45,7 @@ static void drawFramerateBar();
 #include <SDL3/SDL.h> // For SDL_ShowWindow() on Linux
 #endif
 #include <time.h>
+#include <algorithm>
 #include <vector>
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
@@ -553,6 +554,31 @@ static void SDL3_EnsureNativeFullscreen(SDL_Window* window)
 	SDL_RaiseWindow(window);
 }
 
+static const int SDL3_TITLE_BAR_POINTS = 28;
+
+/// Largest render size, in pixels, that a window can show without being scaled down.
+static bool SDL3_GetLargestWindowedRenderSize(int& outW, int& outH)
+{
+	int displayCount = 0;
+	SDL_DisplayID* displays = SDL_GetDisplays(&displayCount);
+	if (!displays) return false;
+
+	Int64 largestArea = 0;
+	for (int i = 0; i < displayCount; ++i) {
+		SDL_Rect bounds;
+		const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(displays[i]);
+		if (!mode || !SDL_GetDisplayUsableBounds(displays[i], &bounds)) continue;
+		if ((Int64)bounds.w * bounds.h <= largestArea) continue;
+		largestArea = (Int64)bounds.w * bounds.h;
+		const float density = mode->pixel_density > 0 ? mode->pixel_density : 1.0f;
+		const int usableH = bounds.h > SDL3_TITLE_BAR_POINTS ? bounds.h - SDL3_TITLE_BAR_POINTS : bounds.h;
+		outW = (int)(bounds.w * density);
+		outH = (int)(usableH * density);
+	}
+	SDL_free(displays);
+	return largestArea > 0;
+}
+
 // GeneralsX @bugfix GitHub Copilot 27/04/2026 Apply SDL3 window sizing/fullscreen only after the final render resolution is known.
 static void SDL3_ApplyWindowModeForRenderConfig(Bool windowed, Int renderWidth, Int renderHeight)
 {
@@ -576,9 +602,57 @@ static void SDL3_ApplyWindowModeForRenderConfig(Bool windowed, Int renderWidth, 
 		}
 	}
 	else {
-		if (!SDL_SetWindowSize(TheSDL3Window, renderWidth, renderHeight)) {
-			fprintf(stderr, "WARNING: SDL_SetWindowSize(%d,%d) failed: %s\n", renderWidth, renderHeight, SDL_GetError());
+		// GeneralsX @feature Claude 05/07/2026 With SDL_WINDOW_HIGH_PIXEL_DENSITY the
+		// drawable is pixelDensity times the window's point size. Size the window in
+		// points so the Vulkan drawable matches the render resolution 1:1 (true
+		// Retina rendering instead of a compositor upscale).
+		float density = SDL_GetWindowPixelDensity(TheSDL3Window);
+		if (density <= 0.0f) {
+			density = 1.0f;
 		}
+		int pointW = (int)SDL_lroundf(renderWidth / density);
+		int pointH = (int)SDL_lroundf(renderHeight / density);
+
+		// GeneralsX @bugfix Claude 06/07/2026 Multi-display: if the window's current
+		// display cannot host the requested size (e.g. the game opens on a laptop
+		// panel sitting next to a larger external display), move it to the display
+		// with the largest usable area. If it still does not fit, shrink while
+		// preserving aspect — otherwise macOS clamps only the height and the
+		// swapchain ends up with a squashed aspect ratio.
+		SDL_Rect usable = {0, 0, 0, 0};
+		if (!SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(TheSDL3Window), &usable) ||
+				usable.w < pointW || usable.h < pointH) {
+			int displayCount = 0;
+			SDL_DisplayID* displays = SDL_GetDisplays(&displayCount);
+			if (displays) {
+				for (int i = 0; i < displayCount; ++i) {
+					SDL_Rect bounds;
+					if (SDL_GetDisplayUsableBounds(displays[i], &bounds) &&
+							(Int64)bounds.w * bounds.h > (Int64)usable.w * usable.h) {
+						usable = bounds;
+					}
+				}
+				SDL_free(displays);
+			}
+		}
+		if (usable.w > 0 && usable.h > 0) {
+			// Keep room for the title bar; scale down uniformly if needed.
+			const int usableH = usable.h > SDL3_TITLE_BAR_POINTS ? usable.h - SDL3_TITLE_BAR_POINTS : usable.h;
+			if (pointW > usable.w || pointH > usableH) {
+				const float fit = SDL_min((float)usable.w / (float)pointW, (float)usableH / (float)pointH);
+				pointW = (int)(pointW * fit);
+				pointH = (int)(pointH * fit);
+			}
+			SDL_SetWindowPosition(TheSDL3Window,
+				usable.x + (usable.w - pointW) / 2,
+				usable.y + usable.h - usableH + (usableH - pointH) / 2);
+		}
+
+		if (!SDL_SetWindowSize(TheSDL3Window, pointW, pointH)) {
+			fprintf(stderr, "WARNING: SDL_SetWindowSize(%d,%d) failed: %s\n", pointW, pointH, SDL_GetError());
+		}
+		fprintf(stderr, "INFO: Windowed mode %dx%d px (window %dx%d pt, density %.2f)\n",
+			renderWidth, renderHeight, pointW, pointH, density);
 	}
 
 	if (!windowed) {
@@ -590,12 +664,54 @@ static void SDL3_ApplyWindowModeForRenderConfig(Bool windowed, Int renderWidth, 
 }
 #endif
 
-// Filtered resolution cache — built once, clamps widths to 4:3..16:9 and deduplicates.
+// GeneralsX @tweak Claude 13/11/2026 Monitors also report odd shapes, such as the
+// notch-height modes of MacBook panels; only the common aspect ratios are offered.
+static bool isCommonAspectRatio(Int w, Int h)
+{
+	static const Int ratios[][2] = { {4, 3}, {16, 10}, {16, 9} };
+	for (const auto& r : ratios) {
+		const Int64 exactW = (Int64)h * r[0];
+		const Int64 diff = (Int64)w * r[1] - exactW;
+		if ((diff < 0 ? -diff : diff) * 100 <= exactW) return true;	// within 1%
+	}
+	return false;
+}
+
+// Filtered resolution cache — built once, clamps widths to 4:3..16:9, keeps common aspect ratios and deduplicates.
 struct FilteredRes { Int w, h, bits; };
 static std::vector<FilteredRes> s_filteredResolutions;
 static bool s_filteredDirty = true;
 
-static void buildFilteredResolutions()
+static void addFilteredResolution(Int w, Int h, Int bits)
+{
+	for (const auto& e : s_filteredResolutions) {
+		if (e.w == w && e.h == h && e.bits == bits) return;
+	}
+	s_filteredResolutions.push_back({w, h, bits});
+}
+
+// GeneralsX @feature Claude 13/11/2026 A monitor reports modes of its own shape only,
+// so a 16:10 panel offers neither 4:3 nor 16:9. The usual sizes are added up to the
+// largest one the display shows unscaled.
+static void addStandardResolutions(Int maxW, Int maxH)
+{
+	static const Int sizes[][2] = {
+		{800, 600}, {1024, 768}, {1280, 960}, {1600, 1200}, {1920, 1440}, {2048, 1536}, {2560, 1920}, {2880, 2160}, {3200, 2400},
+		{1280, 720}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3200, 1800}, {3840, 2160}, {5120, 2880},
+	};
+	for (const auto& size : sizes) {
+		if (size[0] <= maxW && size[1] <= maxH) addFilteredResolution(size[0], size[1], DEFAULT_DISPLAY_BIT_DEPTH);
+	}
+
+	static const Int ratios[][2] = { {4, 3}, {16, 9} };
+	for (const auto& r : ratios) {
+		const Int fitH = maxW * r[1] / r[0] < maxH ? maxW * r[1] / r[0] : maxH;
+		const Int h = fitH / 72 * 72;	// steps of 72 keep the width whole and even for both ratios
+		if (h >= DEFAULT_DISPLAY_HEIGHT) addFilteredResolution(h * r[0] / r[1], h, DEFAULT_DISPLAY_BIT_DEPTH);
+	}
+}
+
+static void buildFilteredResolutions(Bool windowed)
 {
 	s_filteredResolutions.clear();
 	const RenderDeviceDescClass &devDesc = WW3D::Get_Render_Device_Desc(0);
@@ -615,24 +731,31 @@ static void buildFilteredResolutions()
 		Int maxW = h * 16 / 9;
 		if (w < minW) w = minW;
 		if (w > maxW) w = maxW;
-		bool duplicate = false;
-		for (const auto& e : s_filteredResolutions) {
-			if (e.w == w && e.h == h && e.bits == bits) { duplicate = true; break; }
-		}
-		if (!duplicate) s_filteredResolutions.push_back({w, h, bits});
+		if (!isCommonAspectRatio(w, h)) continue;
+		addFilteredResolution(w, h, bits);
 	}
+
+	Int maxW = nativeW;
+	Int maxH = nativeH;
+#ifdef SAGE_USE_SDL3
+	if (windowed) SDL3_GetLargestWindowedRenderSize(maxW, maxH);
+#endif
+	addStandardResolutions(maxW, maxH);
+	std::sort(s_filteredResolutions.begin(), s_filteredResolutions.end(), [](const FilteredRes& a, const FilteredRes& b) {
+		return a.w != b.w ? a.w < b.w : a.h != b.h ? a.h < b.h : a.bits < b.bits;
+	});
 	s_filteredDirty = false;
 }
 
 Int W3DDisplay::getDisplayModeCount()
 {
-	if (s_filteredDirty) buildFilteredResolutions();
+	if (s_filteredDirty) buildFilteredResolutions(getWindowed());
 	return (Int)s_filteredResolutions.size();
 }
 
 void W3DDisplay::getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, Int *bitDepth)
 {
-	if (s_filteredDirty) buildFilteredResolutions();
+	if (s_filteredDirty) buildFilteredResolutions(getWindowed());
 	if (modeIndex >= 0 && modeIndex < (Int)s_filteredResolutions.size()) {
 		*xres = s_filteredResolutions[modeIndex].w;
 		*yres = s_filteredResolutions[modeIndex].h;

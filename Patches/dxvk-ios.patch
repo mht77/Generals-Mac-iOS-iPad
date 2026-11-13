@@ -1,28 +1,45 @@
-# DXVK iOS patch
+# DXVK Apple patch (iOS + macOS)
 #
 # Local modifications to references/fbraz3-dxvk (at 46a3bc01) used to
-# build the libdxvk_d3d8/d3d9 dylibs that package-ios-zh.sh embeds: dlopen MoltenVK from
-# the app bundle's Frameworks directory, and SDL3 WSI fixes for the iOS drawable.
+# build the libdxvk_d3d8/d3d9 dylibs: dlopen MoltenVK from the app bundle's
+# Frameworks directory (iOS; harmless on macOS), and SDL3 WSI pixel-size fixes
+# required by SDL_WINDOW_HIGH_PIXEL_DENSITY windows on BOTH platforms — sizing
+# the swapchain in points leaves the game rendering into a corner of the
+# Retina/native drawable.
 # Apply with: git -C references/fbraz3-dxvk apply ../../Patches/dxvk-ios.patch
 # Then build with: meson setup --cross-file cmake/meson-arm64-ios-cross.ini ...
 diff --git a/src/vulkan/vulkan_loader.cpp b/src/vulkan/vulkan_loader.cpp
-index 518efcb1..a70ea8fb 100644
+index 518efcb1..cd1d7c7b 100644
 --- a/src/vulkan/vulkan_loader.cpp
 +++ b/src/vulkan/vulkan_loader.cpp
-@@ -18,7 +18,12 @@ namespace dxvk::vk {
+@@ -18,11 +18,27 @@ namespace dxvk::vk {
  #elif defined(__APPLE__)
      // macOS: try the Vulkan loader (from Vulkan SDK) and MoltenVK directly.
      // LoadLibraryA() maps to dlopen() on non-Windows DXVK native builds.
--    static const std::array<const char*, 3> dllNames = {{
-+    // The @executable_path entries cover iOS, where bare-name dlopen cannot see
-+    // the app bundle's embedded Frameworks directory; they fail harmlessly on
-+    // macOS setups that ship the loader beside the binary instead.
++#ifdef __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__
++    // iOS: bare-name dlopen cannot see the app bundle's embedded Frameworks
++    // directory, so try bundle-relative MoltenVK first.
 +    static const std::array<const char*, 5> dllNames = {{
 +      "@executable_path/Frameworks/MoltenVK.framework/MoltenVK",
 +      "@executable_path/Frameworks/libMoltenVK.dylib",
++      "libvulkan.dylib",
++      "libvulkan.1.dylib",
++      "libMoltenVK.dylib",
++    }};
++#else
++    // The Vulkan loader must stay first on macOS: dyld's fallback search can
++    // resolve an @executable_path/Frameworks path to a MoltenVK dylib sitting
++    // next to the game binary, and loading MoltenVK directly bypasses the
++    // loader's instance dispatch ("vkGetInstanceProcAddr: Invalid instance").
+     static const std::array<const char*, 3> dllNames = {{
        "libvulkan.dylib",
        "libvulkan.1.dylib",
        "libMoltenVK.dylib",
+     }};
++#endif
+ #else
+     static const std::array<const char*, 2> dllNames = {{
+       "libvulkan.so",
 diff --git a/src/wsi/sdl3/wsi_platform_sdl3_funcs.h b/src/wsi/sdl3/wsi_platform_sdl3_funcs.h
 index 624c2193..feb5f61a 100644
 --- a/src/wsi/sdl3/wsi_platform_sdl3_funcs.h

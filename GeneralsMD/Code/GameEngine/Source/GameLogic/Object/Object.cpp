@@ -2200,6 +2200,16 @@ void Object::setDisabledUntil( DisabledType type, UnsignedInt frame )
 		m_disabledTillFrame[ type ] = frame;
 		m_disabledMask.set( type, frame > TheGameLogic->getFrame() );
 
+		// GeneralsX @bugfix Mohammad 07/11/2026 AIUpdate doesn't run while disabled, so a sniped vehicle stayed "moving" in
+		// the pathfinder and others kept routing through it. Retail-size maps keep this for replay compatibility.
+		AIUpdateInterface *unmannedAI = type == DISABLED_UNMANNED ? getAI() : nullptr;
+		if( unmannedAI && unmannedAI->isDoingGroundMovement() && Pathfinder::isBeyondRetailMap() )
+		{
+			unmannedAI->destroyPath();
+			unmannedAI->setLocomotorGoalNone();
+			TheAI->pathfinder()->updateGoal( this, getPosition(), getLayer() );
+		}
+
 		if( m_drawable )
 		{
 			if( isDisabled() )

@@ -114,6 +114,9 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "FenceWidth",						INI::parseReal,												nullptr,		offsetof( ThingTemplate, m_fenceWidth ) },
 	{ "FenceXOffset",					INI::parseReal,												nullptr,		offsetof( ThingTemplate, m_fenceXOffset ) },
 	{ "IsBridge",							INI::parseBool,												nullptr,		offsetof( ThingTemplate, m_isBridge ) },
+	{ "BuildOnShore",					INI::parseBool,												nullptr,		offsetof( ThingTemplate, m_buildOnShore ) },
+	{ "HuntFromWater",				INI::parseBool,												nullptr,		offsetof( ThingTemplate, m_huntFromWater ) },
+	{ "EquivalentTo",					ThingTemplate::parseEquivalentTo,			nullptr,		offsetof( ThingTemplate, m_reskinnedFrom ) },
 	{ "ArmorSet",							ThingTemplate::parseArmorTemplateSet, nullptr, 0},
 	{ "WeaponSet",						ThingTemplate::parseWeaponTemplateSet,nullptr, 0},
 	{ "VisionRange",					INI::parseReal,												nullptr,		offsetof( ThingTemplate, m_visionRange ) },
@@ -653,6 +656,30 @@ static void parsePrerequisiteScience( INI* ini, void *instance, void * /*store*/
 }
 
 //-------------------------------------------------------------------------------------------------
+// GeneralsX @feature Mohammad 03/11/2026 A copy with its own side and command set that still counts as the original
+// for prerequisites and object counts. ObjectReskin does the same but only accepts appearance fields.
+// GeneralsX @feature Mohammad 08/11/2026 Several names, so one building can stand in for every general's version.
+void ThingTemplate::parseEquivalentTo( INI* ini, void *instance, void *store, const void* /*userData*/ )
+{
+	ThingTemplate *self = (ThingTemplate *)instance;
+	self->m_equivalents.clear();
+	*(const ThingTemplate **)store = nullptr;
+	for( const char *name = ini->getNextToken(); name; name = ini->getNextTokenOrNull() )
+	{
+		const ThingTemplate *original = TheThingFactory->findTemplate( name );
+		if( original == nullptr )
+		{
+			DEBUG_CRASH(( "EquivalentTo must name an Object defined earlier (%s)", name ));
+			throw INI_INVALID_DATA;
+		}
+		if( *(const ThingTemplate **)store == nullptr )
+			*(const ThingTemplate **)store = original;
+		else
+			self->m_equivalents.push_back( original );
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
 void ThingTemplate::parsePrerequisites( INI* ini, void *instance, void *store, const void* userData )
 {
 	ThingTemplate* self = (ThingTemplate*)instance;
@@ -1021,6 +1048,8 @@ ThingTemplate::ThingTemplate() :
 	//m_defaultOwningSide = "";	// unnecessary
 	m_isBuildFacility = FALSE;
 	m_isPrerequisite = FALSE;
+	m_buildOnShore = FALSE;
+	m_huntFromWater = FALSE;
 	m_placementViewAngle = 0.0f;
 	m_factoryExitWidth = 0.0f;
 	m_factoryExtraBibWidth = 0.0f;
@@ -1497,6 +1526,11 @@ Bool ThingTemplate::isEquivalentTo(const ThingTemplate* tt) const
 	// This reskinned from that reskinned from?
 	// Kris: added case (chassis 2 compared to chassis 3 -- nullptr possible if not reskinned)
 	if( this->m_reskinnedFrom && this->m_reskinnedFrom == tt->m_reskinnedFrom )
+		return true;
+
+	if( std::find( m_equivalents.begin(), m_equivalents.end(), tt ) != m_equivalents.end() )
+		return true;
+	if( std::find( tt->m_equivalents.begin(), tt->m_equivalents.end(), this ) != tt->m_equivalents.end() )
 		return true;
 
 	// Is this thing a build variation of that thing or vice versa

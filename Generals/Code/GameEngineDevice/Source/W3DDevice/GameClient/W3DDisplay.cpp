@@ -539,7 +539,20 @@ static void SDL3_ApplyWindowModeForRenderConfig(Bool windowed, Int renderWidth, 
 }
 #endif
 
-// Filtered resolution cache — built once, clamps widths to 4:3..16:9 and deduplicates.
+// GeneralsX @tweak Claude 13/11/2026 Monitors also report odd shapes, such as the
+// notch-height modes of MacBook panels; only the common aspect ratios are offered.
+static bool isCommonAspectRatio(Int w, Int h)
+{
+	static const Int ratios[][2] = { {4, 3}, {16, 10}, {16, 9} };
+	for (const auto& r : ratios) {
+		const Int64 exactW = (Int64)h * r[0];
+		const Int64 diff = (Int64)w * r[1] - exactW;
+		if ((diff < 0 ? -diff : diff) * 100 <= exactW) return true;	// within 1%
+	}
+	return false;
+}
+
+// Filtered resolution cache — built once, clamps widths to 4:3..16:9, keeps common aspect ratios and deduplicates.
 struct FilteredRes { Int w, h, bits; };
 static std::vector<FilteredRes> s_filteredResolutions;
 static bool s_filteredDirty = true;
@@ -564,6 +577,7 @@ static void buildFilteredResolutions()
 		Int maxW = h * 16 / 9;
 		if (w < minW) w = minW;
 		if (w > maxW) w = maxW;
+		if (!isCommonAspectRatio(w, h)) continue;
 		bool duplicate = false;
 		for (const auto& e : s_filteredResolutions) {
 			if (e.w == w && e.h == h && e.bits == bits) { duplicate = true; break; }

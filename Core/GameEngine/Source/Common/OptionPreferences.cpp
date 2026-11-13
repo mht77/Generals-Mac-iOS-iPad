@@ -244,6 +244,25 @@ Real OptionPreferences::getScrollFactor()
 	return factor/100.0f;
 }
 
+// GeneralsX @feature Claude 05/07/2026 Optional extra camera zoom out, applied to the
+// max camera height clamp only. 1.0 keeps retail behavior; capped because large values
+// expose terrain LOD pops and the void beyond the map border.
+Real OptionPreferences::getCameraZoomOutFactor() const
+{
+	OptionPreferences::const_iterator it = find("CameraZoomOutFactor");
+	if (it == end())
+		return 1.0f;
+
+	Real factor = (Real) atof(it->second.str());
+
+	if (factor < 1.0f)
+		factor = 1.0f;
+	if (factor > 3.0f)
+		factor = 3.0f;
+
+	return factor;
+}
+
 Bool OptionPreferences::getDrawScrollAnchor()
 {
 	OptionPreferences::const_iterator it = find("DrawScrollAnchor");

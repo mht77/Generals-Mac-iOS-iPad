@@ -61,6 +61,7 @@ View::View()
 	m_pos.zero();
 	m_width = 0;
 	m_height = 0;
+	m_uncoveredHeightScale = 1.0f;
 	m_angle = 0.0f;
 	m_pitch = 0.0f;
 	m_cameraLock = INVALID_ID;

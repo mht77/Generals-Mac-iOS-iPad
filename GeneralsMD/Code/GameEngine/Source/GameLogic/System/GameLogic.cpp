@@ -742,16 +742,83 @@ static void checkForDuplicateColors( GameInfo *game )
 }
 
 // ------------------------------------------------------------------------------------------------
+// GeneralsX @feature Mohammad 03/11/2026 Reads the factions of a map's sides (SidesList chunk) without loading
+// the map, so Random can be resolved before the load screen shows each player's general.
+// ------------------------------------------------------------------------------------------------
+static Bool parseSideFactions( DataChunkInput &file, DataChunkInfo *info, void *userData )
+{
+	std::vector<AsciiString> *factions = static_cast<std::vector<AsciiString> *>( userData );
+	const Int numSides = file.readInt();
+	for( Int i = 0; i < numSides; ++i )
+	{
+		Dict d = file.readDict();
+		factions->push_back( d.getAsciiString( TheKey_playerFaction ) );
+		const Int numBuilds = file.readInt();
+		for( Int j = 0; j < numBuilds; ++j )
+		{
+			file.readAsciiString();
+			file.readAsciiString();
+			file.readReal();
+			file.readReal();
+			file.readReal();
+			file.readReal();
+			file.readByte();
+			file.readInt();
+			if( info->version >= 3 )
+			{
+				file.readAsciiString();
+				file.readInt();
+				file.readByte();
+				file.readByte();
+				file.readByte();
+			}
+		}
+	}
+	return true;
+}
+
+// ------------------------------------------------------------------------------------------------
+// GeneralsX @feature Mohammad 03/11/2026 Sides the map has a skirmish player for. Maps may drop or add skirmish
+// players (the naval river maps swap the GLA Stealth General's for three naval generals), and an AI given a side
+// the map lacks does nothing. Empty when the map can't be read, which disables the filter.
+// ------------------------------------------------------------------------------------------------
+static std::vector<AsciiString> getMapSkirmishSides( const AsciiString& mapName )
+{
+	std::vector<AsciiString> factions;
+	CachedFileInputStream stream;
+	if( mapName.isEmpty() || !stream.open( mapName ) )
+		return factions;
+	DataChunkInput file( &stream );
+	if( file.isValidFileType() )
+	{
+		file.registerParser( "SidesList", AsciiString::TheEmptyString, parseSideFactions );
+		file.parse( &factions );
+	}
+	stream.close();
+
+	std::vector<AsciiString> sides;
+	for( size_t i = 0; i < factions.size(); ++i )
+	{
+		const PlayerTemplate *pt = ThePlayerTemplateStore->findPlayerTemplate( NAMEKEY( factions[i] ) );
+		if( pt && !pt->getStartingBuilding().isEmpty() )
+			sides.push_back( pt->getSide() );
+	}
+	return sides;
+}
+
+// ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 static void populateRandomSideAndColor( GameInfo *game )
 {
 	if(!game)
 		return;
 	Int i;
+	const std::vector<AsciiString> mapSides = getMapSkirmishSides( game->getMap() );
 
 #define MORE_RANDOM
 #ifdef MORE_RANDOM
 	std::vector<Int> startSlots;
+	std::vector<Int> allSlots;
 	for (i = 0; i < ThePlayerTemplateStore->getPlayerTemplateCount(); ++i)
 	{
 		const PlayerTemplate* ptTest = ThePlayerTemplateStore->getNthPlayerTemplate(i);
@@ -773,8 +840,17 @@ static void populateRandomSideAndColor( GameInfo *game )
 		if (disallowLockedGenerals && startsLocked)
 			continue;
 
+		allSlots.push_back(i);
+
+		// GeneralsX @feature Mohammad 03/11/2026 Only generals the map has a skirmish player for. Retail maps list
+		// every retail general, so their picks are unchanged.
+		if ( !mapSides.empty() && std::find( mapSides.begin(), mapSides.end(), ptTest->getSide() ) == mapSides.end() )
+			continue;
+
 		startSlots.push_back(i);
 	}
+	if (startSlots.empty())
+		startSlots = allSlots;
 #endif
 
 	for (i=0; i<MAX_SLOTS; ++i)

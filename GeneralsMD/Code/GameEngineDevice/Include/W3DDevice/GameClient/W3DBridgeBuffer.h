@@ -162,7 +162,9 @@ public:
 	void loadBridges(W3DTerrainLogic *pTerrainLogic, Bool saveGame); ///< Loads the bridges from the map objects list.
 	void worldBuilderUpdateBridgeTowers( W3DAssetManager *assetManager, SimpleSceneClass *scene );			///< for the editor and showing visual bridge towers
 	void updateCenter(CameraClass *camera, RefRenderObjListIterator *pLightsIterator);
-	enum { MAX_BRIDGE_VERTEX=12000, //make sure it stays under 65535
+	// GeneralsX @bugfix Mohammad 03/11/2026 Maps with many long sectional bridges ran out of room and drew the last
+	// bridge only partway. Rendering only; 16-bit indices still cover the vertex count.
+	enum { MAX_BRIDGE_VERTEX=32000, //make sure it stays under 65535
 					MAX_BRIDGE_INDEX=2*MAX_BRIDGE_VERTEX,	//make sure it stays under 65535
 					MAX_BRIDGES=200};
 protected:

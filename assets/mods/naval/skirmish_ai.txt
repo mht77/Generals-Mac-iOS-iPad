@@ -1,0 +1,172 @@
+; Skirmish AI for the naval generals, embedded into each river map (scripts/tooling/mods/skirmish_ai.py embed).
+; Maps hold at most 16 players: 12 retail generals + neutral + civilian leave room for one, so the river maps drop
+; the GLA Stealth General's AI side. Other maps keep it, and humans can still play Stealth on the river maps.
+; Naval generals lack most tanks and artillery, so the AI's units of those kinds become boats. Retail team scripts guard
+; and attack land areas, so boats get teams of their own that hunt (Boats, BoatScript). Only attack waves keep boats,
+; at most two of each boat per team (or Max <n>); guard, alert and anti-air teams lose them. Escort units that a boat
+; can't stand in for (anti-air, anti-infantry) become TOW Humvees; GLA bomb trucks stay unbuildable.
+Drop SkirmishGLAStealthGeneral
+
+Clone SkirmishAmerica => SkirmishAmericaNavalGeneral
+  Faction = FactionAmericaNavalGeneral
+  Rename AmericaCommandCenter => Navy_AmericaCommandCenter
+  Rename AmericaVehicleDozer => Navy_AmericaVehicleDozer
+  Rename AmericaWarFactory => Navy_AmericaWarFactory
+  Rename AmericaTankCrusader => Navy_AmericaPTBoat
+  Rename AmericaTankAvenger => AmericaVehicleHumvee
+  Rename AmericaTankMicrowave => AmericaVehicleHumvee
+  Rename AmericaTankPaladin => Navy_AmericaBattleship
+  Rename AmericaVehicleTomahawk => Navy_AmericaBattleship
+  Boats = Navy_AmericaPTBoat Navy_AmericaBattleship
+  BoatScript = USA Hunt Air
+End
+
+Clone SkirmishChina => SkirmishChinaNavalGeneral
+  Faction = FactionChinaNavalGeneral
+  Rename ChinaCommandCenter => Navy_ChinaCommandCenter
+  Rename ChinaVehicleDozer => Navy_ChinaVehicleDozer
+  Rename ChinaWarFactory => Navy_ChinaWarFactory
+  Rename ChinaTankDragon => Navy_ChinaGunboat
+  Rename ChinaTankECM => Navy_ChinaGunboat
+  Rename ChinaTankOverlord => Navy_ChinaInfernoBoat
+  Rename ChinaVehicleInfernoCannon => Navy_ChinaInfernoBoat
+  Rename ChinaVehicleNukeLauncher => Navy_ChinaInfernoBoat
+  Boats = Navy_ChinaGunboat Navy_ChinaInfernoBoat
+  BoatScript = China Hunt Air
+End
+
+Clone SkirmishGLA => SkirmishGLANavalGeneral
+  Faction = FactionGLANavalGeneral
+  Rename GLACommandCenter => Navy_GLACommandCenter
+  Rename GLAInfantryWorker => Navy_GLAInfantryWorker
+  Rename GLAArmsDealer => Navy_GLAArmsDealer
+  Rename GLAVehicleQuadCannon => Navy_GLARaiderBoat
+  Rename GLAVehicleToxinTruck => Navy_GLARaiderBoat
+  Rename GLAVehicleRocketBuggy => Navy_GLARocketBoat
+  Rename GLATankMarauder => Navy_GLARocketBoat
+  Rename GLAVehicleScudLauncher => Navy_GLARocketBoat
+  Boats = Navy_GLARaiderBoat Navy_GLARocketBoat
+  BoatScript = GLA Hunt Air
+End
+
+; Elite factions (elite.ini) keep the plain sides, so their AI is the plain AI with object names swapped for the
+; Elite picks. Modify blocks apply to the SkirmishScripts.scb packed into the mod (every map) and to the river maps'
+; embedded copies. Each attack wave that uses a BoatCopy unit gets a "<team> Boats" copy, ranked just below the wave,
+; of at most two of each boat (or Max <n>); the AI builds those only once it owns a shipyard.
+; Elite USA plays the Air Force General's AI: its air-heavy waves and extra airfields beat the plain USA AI in
+; AI-only matches, and the Elite units are mostly the Air Force General's.
+Modify SkirmishAmerica
+  From SkirmishAmericaAirForceGeneral
+  Rename AirF_AmericaCommandCenter => Elite_AmericaCommandCenter
+  Rename AirF_AmericaVehicleDozer => Elite_AmericaVehicleDozer
+  Rename AirF_AmericaPowerPlant => Elite_AmericaPowerPlant
+  Rename AirF_AmericaBarracks => Elite_AmericaBarracks
+  Rename AirF_AmericaSupplyCenter => Elite_AmericaSupplyCenter
+  Rename AirF_AmericaWarFactory => Elite_AmericaWarFactory
+  Rename AirF_AmericaAirfield => Elite_AmericaAirfield
+  Rename AirF_AmericaStrategyCenter => Elite_AmericaStrategyCenter
+  Rename AirF_AmericaParticleCannonUplink => SupW_AmericaParticleCannonUplink
+  Rename AirF_AmericaPatriotBattery => Lazr_AmericaPatriotBattery
+  Rename AirF_AmericaFireBase => AmericaFireBase
+  Rename AirF_AmericaSupplyDropZone => AmericaSupplyDropZone
+  Rename AirF_AmericaInfantryRanger => AmericaInfantryRanger
+  Rename AirF_AmericaInfantryMissileDefender => AmericaInfantryMissileDefender
+  Rename AirF_AmericaInfantryPathfinder => AmericaInfantryPathfinder
+  Rename AirF_AmericaInfantryColonelBurton => AmericaInfantryColonelBurton
+  Rename AirF_AmericaTankAvenger => AmericaTankAvenger
+  Rename AirF_AmericaTankMicrowave => AmericaTankMicrowave
+  Rename AirF_AmericaVehicleHumvee => AmericaVehicleHumvee
+  Rename AirF_AmericaVehicleMedic => AmericaVehicleMedic
+  Rename AirF_AmericaVehicleSentryDrone => AmericaVehicleSentryDrone
+  Rename AirF_AmericaVehicleTomahawk => AmericaVehicleTomahawk
+  Rename AirF_AmericaJetAurora => SupW_AmericaJetAurora
+  Rename AmericaCommandCenter => Elite_AmericaCommandCenter
+  Rename AmericaVehicleDozer => Elite_AmericaVehicleDozer
+  Rename AmericaPowerPlant => Elite_AmericaPowerPlant
+  Rename AmericaBarracks => Elite_AmericaBarracks
+  Rename AmericaSupplyCenter => Elite_AmericaSupplyCenter
+  Rename AmericaWarFactory => Elite_AmericaWarFactory
+  Rename AmericaAirfield => Elite_AmericaAirfield
+  Rename AmericaStrategyCenter => Elite_AmericaStrategyCenter
+  Rename AmericaParticleCannonUplink => SupW_AmericaParticleCannonUplink
+  Rename AmericaPatriotBattery => Lazr_AmericaPatriotBattery
+  Rename AmericaTankCrusader => Lazr_AmericaTankCrusader
+  Rename AmericaJetRaptor => AirF_AmericaJetRaptor
+  Rename AmericaVehicleComanche => AirF_AmericaVehicleComanche
+  Rename AmericaJetStealthFighter => AirF_AmericaJetStealthFighter
+  Rename AmericaJetAurora => SupW_AmericaJetAurora
+  Rename AmericaVehicleChinook => AFG_AmericaVehicleChinook
+  Rename Upgrade_AmericaAdvancedControlRods => SupW_Upgrade_AmericaAdvancedControlRods
+  Rename SuperweaponA10ThunderboltMissileStrike => AirF_SuperweaponA10ThunderboltMissileStrike
+  Rename SuperweaponSpectreGunship => AirF_SuperweaponSpectreGunship
+  Rename Command_UpgradeAmericaAdvancedControlRods => SupW_Command_UpgradeAmericaAdvancedControlRods
+  Rename Upgrade_GLACamouflage => Upgrade_GLACamoNetting
+  BoatCopy AmericaVehicleTomahawk => Navy_AmericaBattleship Max 1
+  BoatCopy AmericaVehicleHumvee => Navy_AmericaPTBoat
+  BoatScript = USA Hunt Air
+End
+
+Modify SkirmishChina
+  Rename ChinaCommandCenter => Elite_ChinaCommandCenter
+  Rename ChinaVehicleDozer => Elite_ChinaVehicleDozer
+  Rename ChinaPowerPlant => Elite_ChinaPowerPlant
+  Rename ChinaBarracks => Elite_ChinaBarracks
+  Rename ChinaAirfield => Elite_ChinaAirfield
+  Rename ChinaSupplyCenter => Elite_ChinaSupplyCenter
+  Rename ChinaPropagandaCenter => Elite_ChinaPropagandaCenter
+  Rename ChinaNuclearMissileLauncher => Elite_ChinaNuclearMissileLauncher
+  Rename ChinaWarFactory => Elite_ChinaWarFactory
+  Rename ChinaBunker => Infa_ChinaBunker
+  Rename ChinaInfantryRedguard => Infa_ChinaInfantryMiniGunner
+  Rename ChinaInfantryTankHunter => Infa_ChinaInfantryTankHunter
+  Rename ChinaInfantryHacker => Infa_ChinaInfantryHacker
+  Rename ChinaInfantryBlackLotus => Infa_ChinaInfantryBlackLotus
+  Rename ChinaTankBattleMaster => Tank_ChinaTankBattleMaster
+  Rename ChinaTankOverlord => Tank_ChinaTankEmperor
+  Rename ChinaTankGattling => Tank_ChinaTankGattling
+  Rename ChinaTankDragon => Tank_ChinaTankDragon
+  Rename ChinaTankECM => Tank_ChinaTankECM
+  Rename ChinaVehicleListeningOutpost => Tank_ChinaVehicleListeningOutpost
+  Rename ChinaVehicleTroopCrawler => Infa_ChinaVehicleTroopCrawler
+  Rename ChinaVehicleNukeLauncher => Nuke_ChinaVehicleNukeLauncher
+  Rename ChinaJetMIG => Nuke_ChinaJetMIG
+  Rename ChinaVehicleHelix => Nuke_ChinaVehicleHelix
+  Rename SuperweaponChinaCarpetBomb => Nuke_SuperweaponChinaCarpetBomb
+  Rename Command_UpgradeChinaOverlordGattlingCannon => Tank_Command_UpgradeChinaOverlordGattlingCannon
+  Rename Command_UpgradeChinaHelixNapalmBomb => Nuke_Command_UpgradeChinaHelixNukeBomb
+  Rename Command_ChinaHelixDropNapalmBomb => Nuke_Command_ChinaHelixDropNukeBomb
+  Rename Upgrade_GLACamouflage => Upgrade_GLACamoNetting
+  BoatCopy ChinaVehicleInfernoCannon => Navy_ChinaInfernoBoat
+  BoatCopy Tank_ChinaTankGattling => Navy_ChinaGunboat
+  BoatScript = China Hunt Air
+End
+
+Modify SkirmishGLA
+  Rename GLACommandCenter => Elite_GLACommandCenter
+  Rename GLAInfantryWorker => Elite_GLAInfantryWorker
+  Rename GLASupplyStash => Elite_GLASupplyStash
+  Rename GLABarracks => Elite_GLABarracks
+  Rename GLAPalace => Elite_GLAPalace
+  Rename GLAArmsDealer => Elite_GLAArmsDealer
+  Rename GLADemoTrap => Demo_GLADemoTrap
+  Rename GLAStingerSite => Slth_GLAStingerSite
+  Rename GLATunnelNetwork => Slth_GLATunnelNetwork
+  Rename GLAScudStorm => Chem_GLAScudStorm
+  Rename GLAInfantryRebel => Slth_GLAInfantryRebel
+  Rename GLAInfantryTunnelDefender => Slth_GLAInfantryTunnelDefender
+  Rename GLAInfantryTerrorist => Slth_GLAInfantryTerrorist
+  Rename GLAInfantryAngryMobNexus => Slth_GLAInfantryAngryMobNexus
+  Rename GLAInfantryHijacker => Slth_GLAInfantryHijacker
+  Rename GLAInfantryJarmenKell => Slth_GLAInfantryJarmenKell
+  Rename GLAInfantrySaboteur => Slth_GLAInfantrySaboteur
+  Rename GLAVehicleToxinTruck => Chem_GLAVehicleToxinTruck
+  Rename GLAVehicleBombTruck => Slth_GLAVehicleBombTruck
+  Rename GLAVehicleScudLauncher => Chem_GLAVehicleScudLauncher
+  Rename Upgrade_GLAAnthraxBeta => Chem_Upgrade_GLAAnthraxGamma
+  Rename Upgrade_GLACamouflage => Upgrade_GLACamoNetting
+  Rename SuperweaponGPSScrambler => Slth_SuperweaponGPSScrambler
+  Rename Command_GPSScrambler => Slth_Command_GPSScrambler
+  BoatCopy GLAVehicleRocketBuggy => Navy_GLARocketBoat
+  BoatCopy GLAVehicleTechnical => Navy_GLARaiderBoat
+  BoatScript = GLA Hunt Air
+End

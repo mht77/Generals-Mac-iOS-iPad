@@ -42,6 +42,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameClient/AnimateWindowManager.h"
 #include "GameClient/ClientInstance.h"
+#include "GameClient/Display.h"
 #include "GameClient/WindowLayout.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/Shell.h"
@@ -516,6 +517,7 @@ void MapSelectorTooltip(GameWindow *window,
 	Int pixelX, pixelY;
 	window->winGetScreenPosition(&pixelX, &pixelY);
 
+	const Int markerSize = uiScaled( SUPPLY_TECH_SIZE );
 	const Image *image = TheMappedImageCollection->findImageByName("TecBuilding");
 	const Image *image2 = TheMappedImageCollection->findImageByName("Cash");
 
@@ -528,8 +530,8 @@ void MapSelectorTooltip(GameWindow *window,
 		// Check to see if we mouse over a tech building
 		while(it != TheSupplyAndTechImageLocations.m_techPosList.end())
 		{
-			if ((x > (pixelX + it->x) && x < (pixelX + it->x + SUPPLY_TECH_SIZE))
-				  && ( y > (pixelY + it->y) && y < (pixelY + it->y + SUPPLY_TECH_SIZE)))
+			if ((x > (pixelX + it->x) && x < (pixelX + it->x + markerSize))
+				  && ( y > (pixelY + it->y) && y < (pixelY + it->y + markerSize)))
 			{
 				TheMouse->setCursorTooltip( TheGameText->fetch("TOOLTIP:TechBuilding"), -1, nullptr); //, 1.5f
 				return;
@@ -543,8 +545,8 @@ void MapSelectorTooltip(GameWindow *window,
 		// Check to see if we mouse over a supply dock
 		while (it2 != TheSupplyAndTechImageLocations.m_supplyPosList.end())
 		{
-			if ((x > (pixelX + it2->x) && x < (pixelX + it2->x + SUPPLY_TECH_SIZE))
-					 && ( y > (pixelY + it2->y) && y < (pixelY + it2->y + SUPPLY_TECH_SIZE)))
+			if ((x > (pixelX + it2->x) && x < (pixelX + it2->x + markerSize))
+					 && ( y > (pixelY + it2->y) && y < (pixelY + it2->y + markerSize)))
 			{
 				TheMouse->setCursorTooltip( TheGameText->fetch("TOOLTIP:SupplyDock"), -1, nullptr); // , 1.5f
 				break;
@@ -578,15 +580,17 @@ void positionStartSpotControls( GameWindow *win, GameWindow *mapWindow, Coord3D 
 	position = (pos->y - mmd->m_extent.lo.y) / (mmd->m_extent.hi.y - mmd->m_extent.lo.y);
 	gadgetPos.y = ((1- position) * smallHeight) - gadgetSize.y /2 + ul.y;// + winMapPos.y;
 
-
-
 	// loop through and make sure we're not on top of anyone else
 	for(Int i = 0; i < MAX_SLOTS; ++i)
 	{
 		if(buttonMapStartPositions[i] == win)
 			break;
 		ICoord2D tempPos;
-		buttonMapStartPositions[i]->winGetScreenPosition(&tempPos.x, &tempPos.y);
+		// GeneralsX @bugfix Claude 07/07/2026 Compare in the same coordinate space:
+		// gadgetPos is parent-relative, but this used winGetScreenPosition (screen
+		// absolute), so the overlap test could never match and stacked markers were
+		// never separated.
+		buttonMapStartPositions[i]->winGetPosition(&tempPos.x, &tempPos.y);
 		// we're inside the other gadget
 		if(gadgetPos.x > tempPos.x && gadgetPos.x < tempPos.x + gadgetSize.x
 				&& gadgetPos.y > tempPos.y && gadgetPos.y < tempPos.y + gadgetSize.y)
@@ -631,6 +635,7 @@ void positionAdditionalImages( MapMetaData *mmd, GameWindow *mapWindow, Bool for
 	findDrawPositions(0,0, winMapSize.x, winMapSize.y,mmd->m_extent, &ul, &lr);
 	Int smallWidth = lr.x - ul.x;
 	Int smallHeight= lr.y - ul.y;
+	const Int markerSize = uiScaled( SUPPLY_TECH_SIZE );
 
 	Coord3DList::iterator it = mmd->m_supplyPositions.begin();
 		// loop through and make sure we're not on top of anyone else
@@ -642,10 +647,10 @@ void positionAdditionalImages( MapMetaData *mmd, GameWindow *mapWindow, Bool for
 		// When we actually draw the map, save off it's screen position and use that instead of the map window's position/size
 		Real position;
 		position = (it->x - mmd->m_extent.lo.x) / (mmd->m_extent.hi.x - mmd->m_extent.lo.x);
-		markerPos.x = (position * smallWidth) - SUPPLY_TECH_SIZE /2 + ul.x;// + winMapPos.x;
+		markerPos.x = (position * smallWidth) - markerSize /2 + ul.x;// + winMapPos.x;
 
 		position = (it->y - mmd->m_extent.lo.y) / (mmd->m_extent.hi.y - mmd->m_extent.lo.y);
-		markerPos.y = ((1- position) * smallHeight) - SUPPLY_TECH_SIZE /2 + ul.y;// + winMapPos.y;
+		markerPos.y = ((1- position) * smallHeight) - markerSize /2 + ul.y;// + winMapPos.y;
 		TheSupplyAndTechImageLocations.m_supplyPosList.push_front(markerPos);
 		it++;
 	}
@@ -659,10 +664,10 @@ void positionAdditionalImages( MapMetaData *mmd, GameWindow *mapWindow, Bool for
 		// When we actually draw the map, save off it's screen position and use that instead of the map window's position/size
 		Real position;
 		position = (it->x - mmd->m_extent.lo.x) / (mmd->m_extent.hi.x - mmd->m_extent.lo.x);
-		markerPos.x = (position * smallWidth) - SUPPLY_TECH_SIZE /2 + ul.x;// + winMapPos.x;
+		markerPos.x = (position * smallWidth) - markerSize /2 + ul.x;// + winMapPos.x;
 
 		position = (it->y - mmd->m_extent.lo.y) / (mmd->m_extent.hi.y - mmd->m_extent.lo.y);
-		markerPos.y = ((1- position) * smallHeight) - SUPPLY_TECH_SIZE /2 + ul.y;// + winMapPos.y;
+		markerPos.y = ((1- position) * smallHeight) - markerSize /2 + ul.y;// + winMapPos.y;
 		TheSupplyAndTechImageLocations.m_techPosList.push_front(markerPos);
 		it++;
 	}

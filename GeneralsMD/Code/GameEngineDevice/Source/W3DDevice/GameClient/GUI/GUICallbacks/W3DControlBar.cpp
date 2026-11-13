@@ -243,6 +243,11 @@ void W3DPowerDraw( GameWindow *window, WinInstanceData *instData )
 //		end.y = start.y + size.y;
 //		TheWindowManager->winDrawImage(endBar, start.x, start.y, end.x, end.y);
 	}
+	// The needle art is as tall as the bar at design resolution; the bar window is scaled, so follow its height.
+	const Int needleH = size.y;
+	const Int needleW = slider->getImageHeight() > 0
+		? REAL_TO_INT_CEIL( slider->getImageWidth() * INT_TO_REAL(size.y) / slider->getImageHeight() )
+		: slider->getImageWidth();
 	Int posXstart;
 	Int posXend;
 	Real consumptionForNeedle = (consumption == 1) ? 1.5f : INT_TO_REAL(consumption);//Log(1) == 0, but we need to show something for 1 power used.
@@ -251,20 +256,20 @@ void W3DPowerDraw( GameWindow *window, WinInstanceData *instData )
 		return;
 	if(range >= size.x)
 	{
-		posXstart = pos.x + size.x - slider->getImageWidth();
+		posXstart = pos.x + size.x - needleW;
 		posXend = pos.x + size.x;
 	}
 	else
 	{
-		posXstart = pos.x + range - slider->getImageWidth()/2;
-		posXend = pos.x + range + slider->getImageWidth()/2;
+		posXstart = pos.x + range - needleW/2;
+		posXend = pos.x + range + needleW/2;
 	}
 	if(posXstart <=pos.x)
 	{
 		posXstart	 = pos.x;
-		posXend	= pos.x + slider->getImageWidth();
+		posXend	= pos.x + needleW;
 	}
-	TheWindowManager->winDrawImage(slider, posXstart, pos.y + size.y - slider->getImageHeight(), posXend, pos.y + size.y);
+	TheWindowManager->winDrawImage(slider, posXstart, pos.y + size.y - needleH, posXend, pos.y + size.y);
 }
 
 void W3DPowerDrawA( GameWindow *window, WinInstanceData *instData )
@@ -418,26 +423,31 @@ void W3DPowerDrawA( GameWindow *window, WinInstanceData *instData )
 		end.y = start.y + size.y;
 		TheWindowManager->winDrawImage(endBar, start.x, start.y, end.x, end.y);
 	}
+	// The needle art is as tall as the bar at design resolution; the bar window is scaled, so follow its height.
+	const Int needleH = size.y;
+	const Int needleW = slider->getImageHeight() > 0
+		? REAL_TO_INT_CEIL( slider->getImageWidth() * INT_TO_REAL(size.y) / slider->getImageHeight() )
+		: slider->getImageWidth();
 	Int posXstart;
 	Int posXend;
 	Real consumptionForNeedle = (consumption == 1) ? 1.5f : INT_TO_REAL(consumption);//Log(1) == 0, but we need to show something for 1 power used.
 	range = logN(consumptionForNeedle, TheGlobalData->m_powerBarBase) * (size.x / TheGlobalData->m_powerBarIntervals);
 	if(range >= size.x)
 	{
-		posXstart = pos.x + size.x - slider->getImageWidth();
+		posXstart = pos.x + size.x - needleW;
 		posXend = pos.x + size.x;
 	}
 	else
 	{
-		posXstart = pos.x + range - slider->getImageWidth()/2;
-		posXend = pos.x + range + slider->getImageWidth()/2;
+		posXstart = pos.x + range - needleW/2;
+		posXend = pos.x + range + needleW/2;
 	}
 	if(posXstart <=pos.x)
 	{
 		posXstart	 = pos.x;
-		posXend	= pos.x + slider->getImageWidth();
+		posXend	= pos.x + needleW;
 	}
-	TheWindowManager->winDrawImage(slider, posXstart, pos.y + size.y - slider->getImageHeight(), posXend, pos.y + size.y);
+	TheWindowManager->winDrawImage(slider, posXstart, pos.y + size.y - needleH, posXend, pos.y + size.y);
 }
 
 void W3DCommandBarGridDraw( GameWindow *window, WinInstanceData *instData )
@@ -456,10 +466,11 @@ void W3DCommandBarGridDraw( GameWindow *window, WinInstanceData *instData )
 	window->winSetEnabledBorderColor(0, color);
 	W3DGameWinDefaultDraw( window, instData );
 
-	TheDisplay->drawLine(pos.x, pos.y + size.y * .33, pos.x + size.x, pos.y+ size.y*.33, 1,color);
-	TheDisplay->drawLine(pos.x, pos.y + size.y * .66, pos.x + size.x, pos.y+ size.y*.66, 1,color);
-	TheDisplay->drawLine(pos.x + size.x * .33, pos.y, pos.x + size.x *.33, pos.y +size.y, 1,color);
-	TheDisplay->drawLine(pos.x + size.x  * .66, pos.y, pos.x + size.x *.66, pos.y + size.y, 1,color);
+	const Int lineWidth = uiScaled(1);
+	TheDisplay->drawLine(pos.x, pos.y + size.y * .33, pos.x + size.x, pos.y+ size.y*.33, lineWidth,color);
+	TheDisplay->drawLine(pos.x, pos.y + size.y * .66, pos.x + size.x, pos.y+ size.y*.66, lineWidth,color);
+	TheDisplay->drawLine(pos.x + size.x * .33, pos.y, pos.x + size.x *.33, pos.y +size.y, lineWidth,color);
+	TheDisplay->drawLine(pos.x + size.x  * .66, pos.y, pos.x + size.x *.66, pos.y + size.y, lineWidth,color);
 
 
 
@@ -511,9 +522,10 @@ void W3DCommandBarGenExpDraw( GameWindow *window, WinInstanceData *instData )
 	// get image sizes for the ends
 	ICoord2D topSize, bottomSize, start, end;
 	bottomSize.x = beginBar->getImageWidth();
-	bottomSize.y = beginBar->getImageHeight();
+	bottomSize.y = uiScaled( beginBar->getImageHeight() );
 	topSize.x = endBar->getImageWidth();
-	topSize.y = endBar->getImageHeight();
+	topSize.y = uiScaled( endBar->getImageHeight() );
+	const Int centerTileH = uiScaled( centerBar->getImageHeight() );
 
 	// get two key points used in the end drawing
 	ICoord2D bottomEnd, topStart;
@@ -548,7 +560,7 @@ void W3DCommandBarGenExpDraw( GameWindow *window, WinInstanceData *instData )
 	{
 
 		// how many whole repeating pieces will fit in that width
-		pieces = centerWidth / centerBar->getImageHeight();
+		pieces = centerWidth / centerTileH;
 
 		// draw the pieces
 		start.x = pos.x;
@@ -557,11 +569,11 @@ void W3DCommandBarGenExpDraw( GameWindow *window, WinInstanceData *instData )
 		for( Int i = 0; i < pieces; i++ )
 		{
 
-			end.y = start.y + centerBar->getImageHeight();
+			end.y = start.y + centerTileH;
 			TheWindowManager->winDrawImage( centerBar,
 																			start.x, start.y,
 																			end.x, end.y );
-			start.y += centerBar->getImageHeight();
+			start.y += centerTileH;
 
 		}
 
@@ -575,7 +587,7 @@ void W3DCommandBarGenExpDraw( GameWindow *window, WinInstanceData *instData )
 		if( centerWidth > 0)
 		{
 			TheDisplay->setClipRegion(&reg);
-			end.y = start.y + centerBar->getImageHeight();
+			end.y = start.y + centerTileH;
 			TheWindowManager->winDrawImage( centerBar,
 																			start.x, start.y,
 																			end.x, end.y );
@@ -687,7 +699,7 @@ void W3DDrawMapPreview( GameWindow *window, WinInstanceData *instData)
 	if(!mmData)
 	{
 		W3DGameWinDefaultDraw( window, instData );
-		drawSkinnyBorder(pixelX - 1, pixelY - 1, width + 2, height + 2);
+		drawSkinnyBorder(pixelX - uiScaled(1), pixelY - uiScaled(1), width + 2 * uiScaled(1), height + 2 * uiScaled(1));
 		return;
 	}
 
@@ -715,8 +727,8 @@ void W3DDrawMapPreview( GameWindow *window, WinInstanceData *instData)
 		// draw horizontal bars at top and bottom
 		TheDisplay->drawFillRect( pixelX, pixelY, width, ul.y - pixelY - 1, fillColor );
 		TheDisplay->drawFillRect( pixelX, lr.y + 1, width, pixelY + height - lr.y - 1, fillColor);
-		TheDisplay->drawLine(pixelX, ul.y, pixelX + width, ul.y, 1, lineColor);
-		TheDisplay->drawLine(pixelX, lr.y + 1, pixelX + width, lr.y + 1, 1, lineColor);
+		TheDisplay->drawLine(pixelX, ul.y, pixelX + width, ul.y, uiScaled(1), lineColor);
+		TheDisplay->drawLine(pixelX, lr.y + 1, pixelX + width, lr.y + 1, uiScaled(1), lineColor);
 
 	}
 	else
@@ -725,8 +737,8 @@ void W3DDrawMapPreview( GameWindow *window, WinInstanceData *instData)
 		// draw vertical bars to the left and right
 		TheDisplay->drawFillRect( pixelX, pixelY, ul.x - pixelX - 1, height, fillColor );
 		TheDisplay->drawFillRect( lr.x + 1, pixelY, width - (lr.x - pixelX) - 1, height, fillColor );
-		TheDisplay->drawLine(ul.x, pixelY, ul.x, pixelY + height, 1, lineColor);
-		TheDisplay->drawLine(lr.x + 1, pixelY, lr.x + 1, pixelY + height, 1, lineColor);
+		TheDisplay->drawLine(ul.x, pixelY, ul.x, pixelY + height, uiScaled(1), lineColor);
+		TheDisplay->drawLine(lr.x + 1, pixelY, lr.x + 1, pixelY + height, uiScaled(1), lineColor);
 
 	}
 
@@ -735,12 +747,13 @@ void W3DDrawMapPreview( GameWindow *window, WinInstanceData *instData)
 	else
 		TheDisplay->drawImage(window->winGetEnabledImage(0) , ul.x, ul.y, lr.x, lr.y );
 
+	const Int markerSize = uiScaled( SUPPLY_TECH_SIZE );
 	const Image *image = TheMappedImageCollection->findImageByName("TecBuilding");
 	ICoord2DList::iterator it = TheSupplyAndTechImageLocations.m_techPosList.begin();
 	if(image)
 		while(it != TheSupplyAndTechImageLocations.m_techPosList.end())
 		{
-			TheDisplay->drawImage(image, pixelX + it->x, pixelY + it->y, pixelX + it->x + SUPPLY_TECH_SIZE, pixelY + it->y +SUPPLY_TECH_SIZE);
+			TheDisplay->drawImage(image, pixelX + it->x, pixelY + it->y, pixelX + it->x + markerSize, pixelY + it->y + markerSize);
 			it++;
 		}
 
@@ -749,22 +762,20 @@ void W3DDrawMapPreview( GameWindow *window, WinInstanceData *instData)
 	if(image)
 		while(it != TheSupplyAndTechImageLocations.m_supplyPosList.end())
 		{
-			TheDisplay->drawImage(image, pixelX + it->x, pixelY + it->y, pixelX + it->x + SUPPLY_TECH_SIZE, pixelY + it->y +SUPPLY_TECH_SIZE);
+			TheDisplay->drawImage(image, pixelX + it->x, pixelY + it->y, pixelX + it->x + markerSize, pixelY + it->y + markerSize);
 			it++;
 		}
-	drawSkinnyBorder(pixelX - 1, pixelY - 1, width + 2, height + 2);
+	drawSkinnyBorder(pixelX - uiScaled(1), pixelY - uiScaled(1), width + 2 * uiScaled(1), height + 2 * uiScaled(1));
 }
 
 void drawSkinnyBorder( Int x, Int y, Int width, Int height)
 {
 
-	enum
-	{
-		BORDER_CORNER_SIZE	= 5,
-		BORDER_LINE_SIZE		= 5,
-	};
-	Int Offset = 2;
-	Int OffsetLower = 5;
+	// All pixel constants below are in 800x600 design pixels; S scales them to the current display.
+	const Int S = uiScaled(1);
+	const Int BORDER_LINE_SIZE = 5 * S;
+	Int Offset = 2 * S;
+	Int OffsetLower = 5 * S;
 
 	// save original x, y
 	Int originalX = x;
@@ -772,7 +783,7 @@ void drawSkinnyBorder( Int x, Int y, Int width, Int height)
 	Int maxX = x + width;
 	Int maxY = y + height;
 	Int x2, y2;			// used for simultaneous drawing of line pairs
-	Int size = 5;
+	Int size = 5 * S;
 	Int halfSize = size / 2;
 	const Image *image1, *image2;
 	// Draw Horizontal Lines
@@ -782,7 +793,7 @@ void drawSkinnyBorder( Int x, Int y, Int width, Int height)
 	x2 = maxX - (OffsetLower + BORDER_LINE_SIZE);
 	image1 = TheMappedImageCollection->findImageByName("FrameT");
 	image2 = TheMappedImageCollection->findImageByName("FrameB");
-	for( x=(originalX + 3); x <= x2; x += BORDER_LINE_SIZE )
+	for( x=(originalX + 3 * S); x <= x2; x += BORDER_LINE_SIZE )
 	{
 
 		TheDisplay->drawImage( image1,
@@ -792,7 +803,7 @@ void drawSkinnyBorder( Int x, Int y, Int width, Int height)
 
 	}
 
-	x2 = maxX - 5;//BORDER_CORNER_SIZE;
+	x2 = maxX - 5 * S;
 
 	// x == place to draw remainder if any
 	if( (x2 - x) >= (BORDER_LINE_SIZE / 2) )
@@ -833,7 +844,7 @@ void drawSkinnyBorder( Int x, Int y, Int width, Int height)
 	x2 = maxX - OffsetLower;
 	y2 = maxY - (OffsetLower + BORDER_LINE_SIZE);
 
-	for( y=(originalY + 3); y <= y2; y += BORDER_LINE_SIZE )
+	for( y=(originalY + 3 * S); y <= y2; y += BORDER_LINE_SIZE )
 	{
 
 		TheDisplay->drawImage( image1,
@@ -843,7 +854,7 @@ void drawSkinnyBorder( Int x, Int y, Int width, Int height)
 
 	}
 
-	y2 = maxY - OffsetLower;//BORDER_CORNER_SIZE;
+	y2 = maxY - OffsetLower;
 
 	// y == place to draw remainder if any
 	if( (y2 - y) >= (BORDER_LINE_SIZE / 2) )
@@ -875,23 +886,23 @@ void drawSkinnyBorder( Int x, Int y, Int width, Int height)
 	}
 
 	// Draw Corners
-	x = originalX - 2;//BORDER_CORNER_SIZE ;
-	y = originalY - 2;//BORDER_CORNER_SIZE;
+	x = originalX - Offset;
+	y = originalY - Offset;
 	image1 = TheMappedImageCollection->findImageByName("FrameCornerUL");
 	TheDisplay->drawImage( image1,
 												 x, y, x + size, y + size );
-	x = maxX - 5;//BORDER_CORNER_SIZE;
-	y = originalY - 2;//BORDER_CORNER_SIZE;
+	x = maxX - OffsetLower;
+	y = originalY - Offset;
 	image1 = TheMappedImageCollection->findImageByName("FrameCornerUR");
 	TheDisplay->drawImage(image1,
 												 x, y, x + size, y + size );
-	x = originalX - 2;//BORDER_CORNER_SIZE;
-	y = maxY - 5;//BORDER_CORNER_SIZE;
+	x = originalX - Offset;
+	y = maxY - OffsetLower;
 	image1 = TheMappedImageCollection->findImageByName("FrameCornerLL");
 	TheDisplay->drawImage( image1,
 												 x, y, x + size, y + size );
-	x = maxX - 5;//BORDER_CORNER_SIZE;
-	y = maxY - 5;//BORDER_CORNER_SIZE;
+	x = maxX - OffsetLower;
+	y = maxY - OffsetLower;
 	image1 = TheMappedImageCollection->findImageByName("FrameCornerLR");
 	TheDisplay->drawImage(image1,
 												 x, y, x + size, y + size );
@@ -924,9 +935,10 @@ void W3DCommandBarHelpPopupDraw( GameWindow *window, WinInstanceData *instData )
 	// get image sizes for the ends
 	ICoord2D topSize, bottomSize, start, end;
 	bottomSize.x = beginBar->getImageWidth();
-	bottomSize.y = beginBar->getImageHeight();
+	bottomSize.y = uiScaled( beginBar->getImageHeight() );
 	topSize.x = endBar->getImageWidth();
-	topSize.y = endBar->getImageHeight();
+	topSize.y = uiScaled( endBar->getImageHeight() );
+	const Int centerTileH = uiScaled( centerBar->getImageHeight() );
 
 	// get two key points used in the end drawing
 	ICoord2D bottomEnd, topStart;
@@ -961,7 +973,7 @@ void W3DCommandBarHelpPopupDraw( GameWindow *window, WinInstanceData *instData )
 	{
 
 		// how many whole repeating pieces will fit in that width
-		pieces = centerWidth / centerBar->getImageHeight();
+		pieces = centerWidth / centerTileH;
 
 		// draw the pieces
 		start.x = pos.x;
@@ -970,11 +982,11 @@ void W3DCommandBarHelpPopupDraw( GameWindow *window, WinInstanceData *instData )
 		for( Int i = 0; i < pieces; i++ )
 		{
 
-			end.y = start.y + centerBar->getImageHeight();
+			end.y = start.y + centerTileH;
 			TheWindowManager->winDrawImage( centerBar,
 																			start.x, start.y,
 																			end.x, end.y );
-			start.y += centerBar->getImageHeight();
+			start.y += centerTileH;
 
 		}
 
@@ -988,7 +1000,7 @@ void W3DCommandBarHelpPopupDraw( GameWindow *window, WinInstanceData *instData )
 		if( centerWidth > 0)
 		{
 			TheDisplay->setClipRegion(&reg);
-			end.y = start.y + centerBar->getImageHeight();
+			end.y = start.y + centerTileH;
 			TheWindowManager->winDrawImage( centerBar,
 																			start.x, start.y,
 																			end.x, end.y );

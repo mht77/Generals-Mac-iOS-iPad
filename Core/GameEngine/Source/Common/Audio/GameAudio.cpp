@@ -276,6 +276,7 @@ void AudioManager::reset()
 	m_sound3DVolume = m_systemSound3DVolume;
 	m_speechVolume = m_systemSpeechVolume;
 
+	m_volumeHasChanged = TRUE;
 	m_disallowSpeech = FALSE;
 }
 
@@ -336,6 +337,18 @@ void AudioManager::update()
 	Real maxBoostScalar = m_audioSettings->m_zoomSoundVolumePercentageAmount;
 	Real minDist = m_audioSettings->m_zoomMinDistance;
 	Real maxDist = m_audioSettings->m_zoomMaxDistance;
+
+	// GeneralsX @bugfix Claude 07/07/2026 Stretch the zoom-volume interpolation range by the
+	// user's CameraZoomOutFactor. With extra zoom out, the retail range compresses the whole
+	// volume swing into a fraction of the zoom travel (abrupt loud/quiet changes) and clamps
+	// to minimum volume for the rest of it. Read once: this runs every frame.
+	static Real s_zoomOutFactor = 0.0f;
+	if( s_zoomOutFactor <= 0.0f )
+	{
+		OptionPreferences prefs;
+		s_zoomOutFactor = prefs.getCameraZoomOutFactor();
+	}
+	maxDist *= s_zoomOutFactor;
 
 	//We can't boost a sound above 100%, instead reduce the normal sound level.
 	m_zoomVolume = 1.0f - maxBoostScalar;

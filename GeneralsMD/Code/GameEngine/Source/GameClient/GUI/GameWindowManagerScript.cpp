@@ -56,6 +56,7 @@
 #include "Common/NameKeyGenerator.h"
 #include "Common/FunctionLexicon.h"
 #include "GameClient/Display.h"
+#include "GameClient/GlobalLanguage.h"
 #include "GameClient/WindowLayout.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/GameWindowManager.h"
@@ -495,7 +496,8 @@ static Bool parseTooltip( const char *token, WinInstanceData *instData,
 	* if present */
 //=============================================================================
 static Bool parseScreenRect( const char *token, char *buffer,
-														 Int *x, Int *y, Int *width, Int *height )
+														 Int *x, Int *y, Int *width, Int *height,
+														 ICoord2D *canvasImageOffset, ICoord2D *canvasImageSize )
 {
 	GameWindow *parent = peekWindow();
 	IRegion2D screenRegion;
@@ -525,12 +527,30 @@ static Bool parseScreenRect( const char *token, char *buffer,
 	// shrink or expand the screen region by the ratio of the current
 	// resolution divided by the creation resolution
 	//
-	Real xScale = (Real)TheDisplay->getWidth() / (Real)createRes.x;
-	Real yScale = (Real)TheDisplay->getHeight() / (Real)createRes.y;
-	screenRegion.lo.x = (Int)((Real)screenRegion.lo.x * xScale);
-	screenRegion.lo.y = (Int)((Real)screenRegion.lo.y * yScale);
-	screenRegion.hi.x = (Int)((Real)screenRegion.hi.x * xScale);
-	screenRegion.hi.y = (Int)((Real)screenRegion.hi.y * yScale);
+	// GeneralsX @feature Claude 13/11/2026 On displays wider than the layout's 4:3
+	// creation resolution the layout is centered at a uniform scale instead of
+	// being stretched sideways.
+	const UICanvas canvas = getUICanvas( createRes.x, createRes.y );
+	const Bool coversLayout = screenRegion.lo.x <= 1 && screenRegion.lo.y <= 1 &&
+														screenRegion.hi.x >= createRes.x - 1 && screenRegion.hi.y >= createRes.y - 1;
+	screenRegion.lo.x = (Int)((Real)screenRegion.lo.x * canvas.scaleX) + canvas.originX;
+	screenRegion.lo.y = (Int)((Real)screenRegion.lo.y * canvas.scaleY);
+	screenRegion.hi.x = (Int)((Real)screenRegion.hi.x * canvas.scaleX) + canvas.originX;
+	screenRegion.hi.y = (Int)((Real)screenRegion.hi.y * canvas.scaleY);
+
+	canvasImageOffset->x = canvasImageOffset->y = 0;
+	canvasImageSize->x = canvasImageSize->y = 0;
+	if( canvas.originX > 0 && coversLayout )
+	{
+		// Backdrops and input blockers must still reach the display edges; the
+		// image keeps the centered layout rect so it lines up with the children.
+		canvasImageOffset->x = screenRegion.lo.x;
+		canvasImageOffset->y = screenRegion.lo.y;
+		canvasImageSize->x = screenRegion.hi.x - screenRegion.lo.x;
+		canvasImageSize->y = screenRegion.hi.y - screenRegion.lo.y;
+		screenRegion.lo.x = 0;
+		screenRegion.hi.x = TheDisplay->getWidth();
+	}
 
 	//
 	// given the screen region upper left compute the upper left that we
@@ -619,6 +639,11 @@ static Bool parseFont( const char *token, WinInstanceData *instData,
 
 	if( TheFontLibrary )
 	{
+		// GeneralsX @bugfix Claude 06/07/2026 Scale explicit .wnd FONT sizes for the
+		// current resolution like every other font path does; without this any
+		// window declaring FONT: stays at its 800x600-era point size.
+		if( TheGlobalLanguageData )
+			fontSize = TheGlobalLanguageData->adjustFontSize( fontSize );
 		GameFont *font = TheFontLibrary->getFont( AsciiString(fontName), fontSize, fontBold );
 		if( font )
 			instData->m_font = font;
@@ -2382,7 +2407,8 @@ static GameWindow *parseWindow( File *inFile, char *buffer )
 	readUntilSemicolon( inFile, buffer, WIN_BUFFER_LENGTH );
 	c = strtok( buffer, seps );
 	assert( strcmp( c, "SCREENRECT" ) == 0 );
-	if( parseScreenRect( c, buffer, &x, &y, &width, &height ) == FALSE )
+	if( parseScreenRect( c, buffer, &x, &y, &width, &height,
+											 &instData.m_canvasImageOffset, &instData.m_canvasImageSize ) == FALSE )
 		goto cleanupAndExit;
 
 	// parse all the field definitions

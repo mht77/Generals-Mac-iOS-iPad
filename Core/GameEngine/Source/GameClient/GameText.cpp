@@ -184,6 +184,13 @@ class GameTextManager : public GameTextInterface
 		StringLookUp		*m_mapStringLUT;
 		Int							m_mapTextCount;
 
+		// GeneralsX @bugfix Claude 07/07/2026 Persistent overlay table for Data/patch.str:
+		// the community patch archives (PatchWindow.big etc.) reference labels that the
+		// retail-era CSF lacks, shipping their strings in PatchData.big's patch.str.
+		StringInfo			*m_patchStringInfo;
+		StringLookUp		*m_patchStringLUT;
+		Int							m_patchTextCount;
+
 		/// m_asciiStringVec will be altered every time that getStringsWithLabelPrefix is called,
 		/// so don't simply store a pointer to it.
 		AsciiStringVec			m_asciiStringVec;
@@ -197,7 +204,8 @@ class GameTextManager : public GameTextInterface
 		Bool						getCSFInfo ( const Char *filename, Int& textCount, LanguageID& language, FileInstance instance = 0 );
 		Bool						parseCSF(  const Char *filename, StringInfo *stringInfo, Int textCount, Int& maxLabelLen, FileInstance instance = 0 );
 		Bool						parseStringFile( const char *filename );
-		Bool						parseMapStringFile( const char *filename );
+		Bool						parseAuxStringFile( const char *filename, StringInfo *stringInfo );
+		void						initPatchStringFile( const AsciiString& filename );
 		Bool						readLine( char *buffer, Int max, File *file );
 		Char						readChar( File *file );
 };
@@ -264,6 +272,9 @@ GameTextManager::GameTextManager()
 #endif
 	m_mapStringInfo(nullptr),
 	m_mapStringLUT(nullptr),
+	m_patchStringInfo(nullptr),
+	m_patchStringLUT(nullptr),
+	m_patchTextCount(0),
 	m_failed(L"***FATAL*** String Manager failed to initialize properly")
 {
 	for(Int i=0; i < MAX_UITEXT_LENGTH; i++)
@@ -433,6 +444,10 @@ void GameTextManager::init()
 		m_language = originalLanguage;
 	}
 
+	// GeneralsX @bugfix Claude 07/07/2026 Load the community patch string overlay
+	// (shipped in PatchData.big) so labels referenced by PatchWindow.big resolve.
+	initPatchStringFile("Data\\patch.str");
+
 }
 
 //============================================================================
@@ -454,8 +469,15 @@ void GameTextManager::deinit()
 	delete [] m_fallbackStringLUT;
 	m_fallbackStringLUT = nullptr;
 
+	delete [] m_patchStringInfo;
+	m_patchStringInfo = nullptr;
+
+	delete [] m_patchStringLUT;
+	m_patchStringLUT = nullptr;
+
 	m_textCount = 0;
 	m_fallbackTextCount = 0;
+	m_patchTextCount = 0;
 
 	NoString *noString = m_noStringList;
 
@@ -1237,7 +1259,7 @@ void GameTextManager::initMapStringFile( const AsciiString& filename )
 
 	m_mapStringInfo = NEW StringInfo[m_mapTextCount];
 
-	parseMapStringFile( filename.str() );
+	parseAuxStringFile( filename.str(), m_mapStringInfo );
 
 	m_mapStringLUT = NEW StringLookUp[m_mapTextCount];
 
@@ -1256,10 +1278,52 @@ void GameTextManager::initMapStringFile( const AsciiString& filename )
 }
 
 //============================================================================
+// GameTextManager::initPatchStringFile
+//============================================================================
+// GeneralsX @bugfix Claude 07/07/2026 Load Data/patch.str (community patch string
+// overlay) so labels referenced by PatchWindow.big resolve instead of "MISSING:".
+// Searched after the main table, so it fills gaps without overriding CSF strings.
+
+void GameTextManager::initPatchStringFile( const AsciiString& filename )
+{
+	m_patchTextCount = 0;
+	if ( !getStringCount( filename.str(), m_patchTextCount ) || m_patchTextCount == 0 )
+	{
+		m_patchTextCount = 0;
+		return;
+	}
+
+	m_patchStringInfo = NEW StringInfo[m_patchTextCount];
+
+	if ( !parseAuxStringFile( filename.str(), m_patchStringInfo ) )
+	{
+		delete [] m_patchStringInfo;
+		m_patchStringInfo = nullptr;
+		m_patchTextCount = 0;
+		return;
+	}
+
+	m_patchStringLUT = NEW StringLookUp[m_patchTextCount];
+
+	StringLookUp *lut = m_patchStringLUT;
+	StringInfo *info = m_patchStringInfo;
+
+	for ( Int i = 0; i < m_patchTextCount; i++ )
+	{
+		lut->info = info;
+		lut->label = &info->label;
+		lut++;
+		info++;
+	}
+
+	qsort( m_patchStringLUT, m_patchTextCount, sizeof(StringLookUp), compareLUT );
+}
+
+//============================================================================
 // GameTextManager::parseMapStringFile
 //============================================================================
 
-Bool GameTextManager::parseMapStringFile( const char *filename )
+Bool GameTextManager::parseAuxStringFile( const char *filename, StringInfo *stringInfo )
 {
 	Int listCount = 0;
 	Int ok = TRUE;
@@ -1289,13 +1353,13 @@ Bool GameTextManager::parseMapStringFile( const char *filename )
 
 		for ( Int i = 0; i < listCount; i++ )
 		{
-			if ( stricmp ( m_mapStringInfo[i].label.str(), m_buffer ) == 0)
+			if ( stricmp ( stringInfo[i].label.str(), m_buffer ) == 0)
 			{
 				DEBUG_CRASH ( ("String label '%s' multiply defined!", m_buffer ));
 			}
 		}
 
-		m_mapStringInfo[listCount].label = m_buffer;
+		stringInfo[listCount].label = m_buffer;
 		len = strlen ( m_buffer );
 
 
@@ -1339,8 +1403,8 @@ Bool GameTextManager::parseMapStringFile( const char *filename )
 					if (TheLanguageFilter)
 						TheLanguageFilter->filterLine(text);
 
-					m_mapStringInfo[listCount].text = text;
-					m_mapStringInfo[listCount].speech = m_buffer3;
+					stringInfo[listCount].text = text;
+					stringInfo[listCount].speech = m_buffer3;
 					readString = TRUE;
 				}
 			}
@@ -1388,6 +1452,12 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 	if ( lookUp == nullptr && m_mapStringLUT && m_mapTextCount )
 	{
 		lookUp = (StringLookUp *) bsearch( &key, (void*) m_mapStringLUT, m_mapTextCount, sizeof(StringLookUp), compareLUT );
+	}
+
+	// GeneralsX @bugfix Claude 07/07/2026 Fill gaps from the community patch overlay (Data/patch.str).
+	if ( lookUp == nullptr && m_patchStringLUT && m_patchTextCount )
+	{
+		lookUp = (StringLookUp *) bsearch( &key, (void*) m_patchStringLUT, m_patchTextCount, sizeof(StringLookUp), compareLUT );
 	}
 
 	// GeneralsX @bugfix BenderAI 22/05/2026 Fallback to lower-priority CSF when override tables are incomplete.

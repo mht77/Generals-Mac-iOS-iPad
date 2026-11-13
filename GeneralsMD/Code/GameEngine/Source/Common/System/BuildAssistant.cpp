@@ -52,6 +52,7 @@
 #include "GameLogic/Module/BehaviorModule.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/CreateModule.h"
+#include "GameLogic/Module/DefaultProductionExitUpdate.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/ParkingPlaceBehavior.h"
 
@@ -476,6 +477,7 @@ struct SampleBuildData
 	Bool terrainRestricted; ///< one of the terrain tiles prevents building
 	Real hiZ;								///< highest sample point used
 	Real loZ;								///< lowest sample point used
+	Bool waterAllowed;			///< GeneralsX: shipyard footprints may overhang water
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -505,8 +507,9 @@ static void checkSampleBuildLocation( const Coord3D *samplePoint, void *userData
 		sampleData->terrainRestricted = TRUE;
 	}	else {
 		enum PathfindCell::CellType type = cell->getType();
-		if ( (type == PathfindCell::CELL_WATER) || (type == PathfindCell::CELL_CLIFF) ||
-			(type == PathfindCell::CELL_IMPASSABLE)) {
+		const Bool waterAllowed = type == PathfindCell::CELL_WATER && sampleData->waterAllowed;
+		if ( !waterAllowed && ((type == PathfindCell::CELL_WATER) || (type == PathfindCell::CELL_CLIFF) ||
+			(type == PathfindCell::CELL_IMPASSABLE))) {
 			sampleData->terrainRestricted = true;
 		}
 	}
@@ -532,6 +535,51 @@ static void checkSampleBuildLocation( const Coord3D *samplePoint, void *userData
 		}
 	}
 
+}
+
+//-------------------------------------------------------------------------------------------------
+// GeneralsX @feature Mohammad 03/11/2026 A shipyard stands on the shore: its centre on land and the point
+// where it creates units, and the rally point they head to, in water so boats can leave it.
+//-------------------------------------------------------------------------------------------------
+static const DefaultProductionExitUpdateModuleData *findProductionExit( const ThingTemplate *build )
+{
+	const ModuleInfo& behaviors = build->getBehaviorModuleInfo();
+	for( Int i = 0; i < behaviors.getCount(); ++i )
+	{
+		if( behaviors.getNthName( i ).compareNoCase( "DefaultProductionExitUpdate" ) == 0 )
+			return static_cast<const DefaultProductionExitUpdateModuleData *>( behaviors.getNthData( i ) );
+	}
+	return nullptr;
+}
+
+Bool BuildAssistant::getShoreExitPoint( const ThingTemplate *build, Coord3D *createPoint )
+{
+	const DefaultProductionExitUpdateModuleData *exit = findProductionExit( build );
+	if( exit == nullptr )
+		return FALSE;
+	*createPoint = exit->m_unitCreatePoint;
+	return TRUE;
+}
+
+static Bool isShipyardShoreSite( const ThingTemplate *build, const Coord3D *worldPos, Real angle )
+{
+	if( TheTerrainLogic->isUnderwater( worldPos->x, worldPos->y ) )
+		return FALSE;
+
+	const DefaultProductionExitUpdateModuleData *exit = findProductionExit( build );
+	if( exit == nullptr )
+		return FALSE;
+	const Real c = Cos( angle );
+	const Real s = Sin( angle );
+	const Coord3D *points[] = { &exit->m_unitCreatePoint, &exit->m_naturalRallyPoint };
+	for( const Coord3D *local : points )
+	{
+		const Real x = worldPos->x + local->x * c - local->y * s;
+		const Real y = worldPos->y + local->x * s + local->y * c;
+		if( !TheTerrainLogic->isUnderwater( x, y ) )
+			return FALSE;
+	}
+	return TRUE;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1047,6 +1095,10 @@ LegalBuildCode BuildAssistant::isLocationLegalToBuild( const Coord3D *worldPos,
 		sampleData.terrainRestricted = FALSE;
 		sampleData.hiZ = terrainExtent.lo.z;  // note we set hi point to lowest point
 		sampleData.loZ = terrainExtent.hi.z;  // note we set lo point to highest point
+		sampleData.waterAllowed = build->isBuildOnShore();
+
+		if( sampleData.waterAllowed && !isShipyardShoreSite( build, worldPos, angle ) )
+			return LBC_RESTRICTED_TERRAIN;
 
 		// quick check at triple res.
 		iterateFootprint( build, angle, worldPos, 3*sampleResolution,
@@ -1054,7 +1106,8 @@ LegalBuildCode BuildAssistant::isLocationLegalToBuild( const Coord3D *worldPos,
 		if( sampleData.terrainRestricted == TRUE )
 			return LBC_RESTRICTED_TERRAIN;
 		// check if the height across the whole footprint area is too varied (not flat enough)
-		if( sampleData.hiZ - sampleData.loZ > TheGlobalData->m_allowedHeightVariationForBuilding )
+		// GeneralsX @feature Mohammad 03/11/2026 Shores slope into the water, so shipyards skip the flatness rule.
+		if( !sampleData.waterAllowed && sampleData.hiZ - sampleData.loZ > TheGlobalData->m_allowedHeightVariationForBuilding )
 			return LBC_NOT_FLAT_ENOUGH;
 
 		// careful check at full res.
@@ -1063,7 +1116,7 @@ LegalBuildCode BuildAssistant::isLocationLegalToBuild( const Coord3D *worldPos,
 		if( sampleData.terrainRestricted == TRUE )
 			return LBC_RESTRICTED_TERRAIN;
 		// check if the height across the whole footprint area is too varied (not flat enough)
-		if( sampleData.hiZ - sampleData.loZ > TheGlobalData->m_allowedHeightVariationForBuilding )
+		if( !sampleData.waterAllowed && sampleData.hiZ - sampleData.loZ > TheGlobalData->m_allowedHeightVariationForBuilding )
 			return LBC_NOT_FLAT_ENOUGH;
 
 	}

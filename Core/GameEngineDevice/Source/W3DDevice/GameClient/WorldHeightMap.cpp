@@ -1022,7 +1022,9 @@ void WorldHeightMap::readTexClass(TXTextureClass *texClass, TileData **tileData)
 					break;
 				}
 			}
-			WorldHeightMap::readTiles(pStr, tileData+texClass->firstTile, width);
+			if (texClass->firstTile >= 0 && texClass->firstTile + width*width <= NUM_SOURCE_TILES) {
+				WorldHeightMap::readTiles(pStr, tileData+texClass->firstTile, width);
+			}
 		}
 		theFile->close();
 	}
@@ -1096,9 +1098,22 @@ Bool WorldHeightMap::ParseBlendTileData(DataChunkInput &file, DataChunkInfo *inf
 	} else {
 		m_numCliffInfo = 1;	// cliffInfo[0] is the default info.
 	}
+	// GeneralsX @bugfix Mohammad 31/10/2026 Reject maps that exceed the fixed tile tables instead of overflowing them.
+	if (m_numBitmapTiles < 0 || m_numBitmapTiles > NUM_SOURCE_TILES ||
+			m_numBlendedTiles < 1 || m_numBlendedTiles > NUM_BLEND_TILES ||
+			m_numCliffInfo < 0 || m_numCliffInfo > NUM_CLIFF_INFO) {
+		DEBUG_LOG(("Map tile tables exceed engine limits: bitmap tiles %d (max %d), blend tiles %d (max %d), cliff info %d (max %d)",
+			m_numBitmapTiles, NUM_SOURCE_TILES, m_numBlendedTiles, NUM_BLEND_TILES, m_numCliffInfo, NUM_CLIFF_INFO));
+		throw ERROR_CORRUPT_FILE_FORMAT;
+	}
+	DEBUG_LOG(("Map tile tables: bitmap tiles %d/%d, blend tiles %d/%d, cliff info %d/%d",
+		m_numBitmapTiles, NUM_SOURCE_TILES, m_numBlendedTiles, NUM_BLEND_TILES, m_numCliffInfo, NUM_CLIFF_INFO));
 // --> file loading here
 	m_numTextureClasses	= file.readInt();
 	DEBUG_ASSERTCRASH(m_numTextureClasses>0 && m_numTextureClasses<200, ("Unlikely m_numTextureClasses."));
+	if (m_numTextureClasses < 0 || m_numTextureClasses > NUM_TEXTURE_CLASSES) {
+		throw ERROR_CORRUPT_FILE_FORMAT;
+	}
 	for (i=0; i<m_numTextureClasses; i++) {
 		m_textureClasses[i].globalTextureClass = -1;
 		m_textureClasses[i].firstTile = file.readInt();
@@ -1117,6 +1132,10 @@ Bool WorldHeightMap::ParseBlendTileData(DataChunkInput &file, DataChunkInfo *inf
 	if (info->version >= K_BLEND_TILE_VERSION_4) {
 		m_numEdgeTiles	= file.readInt();
 		m_numEdgeTextureClasses	= file.readInt();
+		if (m_numEdgeTiles < 0 || m_numEdgeTiles > NUM_SOURCE_TILES ||
+				m_numEdgeTextureClasses < 0 || m_numEdgeTextureClasses > NUM_TEXTURE_CLASSES) {
+			throw ERROR_CORRUPT_FILE_FORMAT;
+		}
 		for (i=0; i<m_numEdgeTextureClasses; i++) {
 			m_edgeTextureClasses[i].globalTextureClass = -1;
 			m_edgeTextureClasses[i].firstTile = file.readInt();

@@ -784,13 +784,23 @@ void SDL3Mouse::scaleMouseCoordinates(int rawX, int rawY, Uint32 windowID, int& 
 		return;
 	}
 
+	// GeneralsX @feature Claude 05/07/2026 SDL reports mouse coordinates in window
+	// points, but with SDL_WINDOW_HIGH_PIXEL_DENSITY the drawable (and the game's
+	// pillarbox viewport) is in pixels. Convert points -> pixels and compare against
+	// the window's pixel size so the mapping holds on Retina displays.
 	int windowWidth = 0, windowHeight = 0;
-	SDL_GetWindowSize(window, &windowWidth, &windowHeight);
+	SDL_GetWindowSizeInPixels(window, &windowWidth, &windowHeight);
 
 	if (windowWidth <= 0 || windowHeight <= 0) {
 		scaledX = rawX;
 		scaledY = rawY;
 		return;
+	}
+
+	const float density = SDL_GetWindowPixelDensity(window);
+	if (density > 0.0f && density != 1.0f) {
+		rawX = (int)SDL_lroundf(rawX * density);
+		rawY = (int)SDL_lroundf(rawY * density);
 	}
 
 	int internalWidth  = TheDisplay->getWidth();

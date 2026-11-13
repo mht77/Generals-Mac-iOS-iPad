@@ -29,6 +29,8 @@
 
 #include "GameLogic/AIPathfind.h"
 
+#include <vector>
+
 #include "Common/PerfTimer.h"
 #include "Common/Player.h"
 #include "Common/CRCDebug.h"
@@ -118,6 +120,10 @@ constexpr const UnsignedInt MAX_SAFE_PATH_CELL_COUNT = 2000;
 
 constexpr const UnsignedInt PATHFIND_CELLS_PER_FRAME = 5000; // Number of cells we will search pathfinding per frame.
 constexpr const UnsignedInt CELL_INFOS_TO_ALLOCATE = 30000;
+// Largest retail map in Generals and Zero Hour is 500x500 pathfind cells. Maps up to this size keep retail behavior.
+constexpr const UnsignedInt RETAIL_PATHFIND_CELL_COUNT = 500 * 500;
+
+static Bool s_isBeyondRetailMap = false;
 
 //-----------------------------------------------------------------------------------
 PathNode::PathNode() :
@@ -1105,7 +1111,14 @@ Real Path::computeFlightDistToGoal( const Coord3D *pos, Coord3D& goalPos )
 //-----------------------------------------------------------------------------------
 
 PathfindCellInfo *PathfindCellInfo::s_infoArray = nullptr;
+UnsignedInt PathfindCellInfo::s_infoArraySize = 0;
+UnsignedInt PathfindCellInfo::s_costMask = 0xFFFFu;
 PathfindCellInfo *PathfindCellInfo::s_firstFree = nullptr;
+
+#ifdef DEBUG_LOGGING
+static UnsignedInt s_cellInfosInUse = 0;
+static UnsignedInt s_cellInfosHighWater = 0;
+#endif
 
 #if RETAIL_COMPATIBLE_PATHFINDING
 // TheSuperHackers @info This variable is here so the code will run down the retail compatible path till a failure mode is hit
@@ -1115,7 +1128,7 @@ Bool s_forceCleanCells = false;
 
 void PathfindCellInfo::forceCleanPathFindCellInfos()
 {
-	for (Int i = 0; i < CELL_INFOS_TO_ALLOCATE - 1; i++) {
+	for (UnsignedInt i = 0; i < s_infoArraySize - 1; i++) {
 		s_infoArray[i].m_nextOpen = nullptr;
 		s_infoArray[i].m_prevOpen = nullptr;
 		s_infoArray[i].m_open = FALSE;
@@ -1156,17 +1169,55 @@ void Pathfinder::forceCleanCells()
 /**
  * Allocates a pool of pathfind cell infos.
  */
-void PathfindCellInfo::allocateCellInfos()
+void PathfindCellInfo::allocateCellInfos(UnsignedInt count)
 {
 	releaseCellInfos();
-	s_infoArray = MSGNEW("PathfindCellInfo") PathfindCellInfo[CELL_INFOS_TO_ALLOCATE];	// pool[]ify
-	s_infoArray[CELL_INFOS_TO_ALLOCATE-1].m_pathParent = nullptr;
-	s_infoArray[CELL_INFOS_TO_ALLOCATE-1].m_isFree = true;
+	s_infoArraySize = count;
+	s_infoArray = MSGNEW("PathfindCellInfo") PathfindCellInfo[s_infoArraySize];	// pool[]ify
+	s_infoArray[s_infoArraySize-1].m_pathParent = nullptr;
+	s_infoArray[s_infoArraySize-1].m_isFree = true;
 	s_firstFree = s_infoArray;
-	for (Int i=0; i<CELL_INFOS_TO_ALLOCATE-1; i++) {
+	for (UnsignedInt i=0; i<s_infoArraySize-1; i++) {
 		s_infoArray[i].m_pathParent = &s_infoArray[i+1];
 		s_infoArray[i].m_isFree = true;
 	}
+#ifdef DEBUG_LOGGING
+	s_cellInfosInUse = 0;
+	s_cellInfosHighWater = 0;
+#endif
+}
+
+/**
+ * Retail maps keep the retail pool size. Larger maps get one info per pathfind cell, so a search can't run out.
+ */
+UnsignedInt PathfindCellInfo::getPoolSizeForCellCount(UnsignedInt pathfindCellCount)
+{
+	if (pathfindCellCount <= RETAIL_PATHFIND_CELL_COUNT) {
+		return CELL_INFOS_TO_ALLOCATE;
+	}
+	// A river detour can flood most of the map before A* finds the bridge, and a search that runs dry stops at the near bank.
+	return pathfindCellCount;
+}
+
+/**
+ * Resizes the pool for a new map. Only valid while no cell holds an info.
+ */
+void PathfindCellInfo::resizeCellInfosForMap(UnsignedInt pathfindCellCount)
+{
+	const UnsignedInt wanted = getPoolSizeForCellCount(pathfindCellCount);
+	if (wanted == s_infoArraySize) {
+		return;
+	}
+	UnsignedInt freeCount = 0;
+	for (PathfindCellInfo *info = s_firstFree; info; info = info->m_pathParent) {
+		freeCount++;
+	}
+	if (freeCount != s_infoArraySize) {
+		DEBUG_CRASH(("Pathfind cell infos still in use, cannot resize the pool."));
+		return;
+	}
+	DEBUG_LOG(("Resizing pathfind cell info pool from %u to %u for %u cells", s_infoArraySize, wanted, pathfindCellCount));
+	allocateCellInfos(wanted);
 }
 
 /**
@@ -1183,9 +1234,13 @@ void PathfindCellInfo::releaseCellInfos()
 		DEBUG_ASSERTCRASH(s_firstFree->m_isFree, ("Should be freed."));
 		s_firstFree = s_firstFree->m_pathParent;
 	}
-	DEBUG_ASSERTCRASH(count==CELL_INFOS_TO_ALLOCATE, ("Error - Allocated cellinfos."));
+	DEBUG_ASSERTCRASH(count==s_infoArraySize, ("Error - Allocated cellinfos."));
+#ifdef DEBUG_LOGGING
+	DEBUG_LOG(("Pathfind cell info pool: high water mark %u of %u", s_cellInfosHighWater, s_infoArraySize));
+#endif
 	delete[] s_infoArray;
 	s_infoArray = nullptr;
+	s_infoArraySize = 0;
 	s_firstFree = nullptr;
 }
 
@@ -1216,6 +1271,11 @@ PathfindCellInfo *PathfindCellInfo::getACellInfo(PathfindCell *cell,const ICoord
 		info->m_obstacleIsFence = false;
 		info->m_obstacleIsTransparent = false;
 		info->m_blockedByAlly = false;
+#ifdef DEBUG_LOGGING
+		if (++s_cellInfosInUse > s_cellInfosHighWater) {
+			s_cellInfosHighWater = s_cellInfosInUse;
+		}
+#endif
 	}
 	return info;
 }
@@ -1231,6 +1291,11 @@ void PathfindCellInfo::releaseACellInfo(PathfindCellInfo *theInfo)
 	theInfo->m_pathParent = s_firstFree;
 	s_firstFree = theInfo;
 	s_firstFree->m_isFree = true;
+#ifdef DEBUG_LOGGING
+	if (s_cellInfosInUse > 0) {
+		s_cellInfosInUse--;
+	}
+#endif
 }
 
 //-----------------------------------------------------------------------------------
@@ -1304,7 +1369,7 @@ Bool PathfindCell::startPathfind( PathfindCell *goalCell  )
 	m_info->m_costSoFar = 0;		// start node, no cost to get here
 	m_info->m_totalCost = 0;
 	if (goalCell) {
-		m_info->m_totalCost = costToGoal( goalCell );
+		m_info->m_totalCost = costToGoal( goalCell ) & PathfindCellInfo::s_costMask;
 	}
 #if RETAIL_COMPATIBLE_PATHFINDING
 	if (!s_useFixedPathfinding) {
@@ -1422,7 +1487,10 @@ void PathfindCell::releaseInfo()
 		}
 	}
 
-	if (m_type == PathfindCell::CELL_OBSTACLE || m_flags != NO_UNITS || m_aircraftGoal) {
+	// GeneralsX @bugfix Mohammad 03/11/2026 Beyond retail size obstacle data lives on the cell, so an info a search
+	// left on a structure cell would otherwise stay allocated for as long as the structure stands.
+	const Bool infoHoldsObstacle = m_type == PathfindCell::CELL_OBSTACLE && !s_isBeyondRetailMap;
+	if (infoHoldsObstacle || m_flags != NO_UNITS || m_aircraftGoal) {
 		return;
 	}
 
@@ -2684,12 +2752,9 @@ void PathfindZoneManager::calculateZones( PathfindCell **map, PathfindLayer laye
 #endif
 
 	m_maxZone = 1;	// we start using zone 0 as a flag.
-	const Int maxZones=24000;
-	zoneStorageType zoneEquivalency[maxZones];
+	// GeneralsX @bugfix Mohammad 31/10/2026 Sized by use instead of a fixed 24000 entry stack array.
+	std::vector<zoneStorageType> zoneEquivalency(1, 0);
 	Int i, j;
-	for (i=0; i<maxZones; i++) {
-		zoneEquivalency[i] = i;
-	}
 	for (i=0; i<=LAYER_LAST; i++) {
 		layers[i].setZone(0);
 	}
@@ -2725,23 +2790,21 @@ void PathfindZoneManager::calculateZones( PathfindCell **map, PathfindLayer laye
 
 					if (i>bounds.lo.x) {
 						if (map[i][j].getType() == map[i-1][j].getType()) {
-							applyZone(map[i][j], map[i-1][j], zoneEquivalency, m_maxZone);
+							applyZone(map[i][j], map[i-1][j], zoneEquivalency.data(), m_maxZone);
 						}
 					}
 					if (j>bounds.lo.y) {
 						if (map[i][j].getType() == map[i][j-1].getType()) {
-							applyZone(map[i][j], map[i][j-1], zoneEquivalency, m_maxZone);
+							applyZone(map[i][j], map[i][j-1], zoneEquivalency.data(), m_maxZone);
 						}
 					}
 					if (cell->getZone()==0) {
-						cell->setZone(m_maxZone);
-						m_maxZone++;
-#if RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING
-						if (m_maxZone>= maxZones) {
-							DEBUG_CRASH(("Ran out of pathfind zones.  SERIOUS ERROR! jba."));
-							break;
+						if (m_maxZone >= PATHFIND_MAX_ZONES) {
+							RELEASE_CRASH(("Ran out of pathfind zones. The map is too large to pathfind."));
 						}
-#endif
+						cell->setZone(m_maxZone);
+						zoneEquivalency.push_back(m_maxZone);
+						m_maxZone++;
 					}
 					if (cell->getConnectLayer() > LAYER_GROUND) {
  						m_zoneBlocks[xBlock][yBlock].setInteractsWithBridge(true);
@@ -2752,13 +2815,13 @@ void PathfindZoneManager::calculateZones( PathfindCell **map, PathfindLayer laye
  		}
 	}
 
-	Int totalZones = m_maxZone;
+	const UnsignedInt totalZones = m_maxZone;
+	DEBUG_LOG(("calculateZones: %d zone blocks, %u raw zones", xCount*yCount, totalZones));
 
 	// Collapse the zones into a 1,2,3... sequence, removing collapsed zones.
 	m_maxZone = 1;
-	Int collapsedZones[maxZones];
-	collapsedZones[0] = 0;
-	for (i=1; i<totalZones; i++) {
+	std::vector<zoneStorageType> collapsedZones(totalZones, 0);
+	for (i=1; i<(Int)totalZones; i++) {
 		Int zone = zoneEquivalency[i];
 		if (zone == i) {
 			collapsedZones[i] = m_maxZone;
@@ -2797,6 +2860,7 @@ void PathfindZoneManager::calculateZones( PathfindCell **map, PathfindLayer laye
 		}
 	}
 
+	DEBUG_LOG(("calculateZones: %u zones after collapse and bridge layers", m_maxZone));
 	allocateZones();
 
 	for (xBlock=0; xBlock<xCount; xBlock++) {
@@ -4026,10 +4090,15 @@ void PathfindLayer::classifyWallMapCell( Int i, Int j , PathfindCell *cell, Obje
 
 //----------------------- Pathfinder ---------------------------------------
 
+Bool Pathfinder::isBeyondRetailMap()
+{
+	return s_isBeyondRetailMap;
+}
+
 Pathfinder::Pathfinder() :m_map(nullptr)
 {
 	debugPath = nullptr;
-	PathfindCellInfo::allocateCellInfos();
+	PathfindCellInfo::allocateCellInfos(CELL_INFOS_TO_ALLOCATE);
 	reset();
 }
 
@@ -4098,6 +4167,8 @@ void Pathfinder::reset()
 		m_wallHeight = 0.0f;
 	}
 	m_zoneManager.reset();
+	s_isBeyondRetailMap = false;
+	PathfindCellInfo::setWideCosts(false);
 
 #if RETAIL_COMPATIBLE_PATHFINDING
 	s_useFixedPathfinding = false;
@@ -4745,6 +4816,16 @@ void Pathfinder::newMap()
 	bounds.hi.y = REAL_TO_INT_FLOOR(terrainExtent.hi.y / PATHFIND_CELL_SIZE_F);
 	bounds.hi.x--;
 	bounds.hi.y--;
+	const UnsignedInt pathfindCellCount = (bounds.hi.x+1)*(bounds.hi.y+1);
+	s_isBeyondRetailMap = pathfindCellCount > RETAIL_PATHFIND_CELL_COUNT;
+	PathfindCellInfo::setWideCosts(s_isBeyondRetailMap);
+#if RETAIL_COMPATIBLE_PATHFINDING
+	// GeneralsX @bugfix Mohammad 03/11/2026 Retail allocation holds a cell info for every structure cell, which drains
+	// the pool in long 8 player games and starves long paths. Maps beyond retail size have no retail behavior to keep.
+	if (s_isBeyondRetailMap) {
+		s_useFixedPathfinding = true;
+	}
+#endif
 	Bool dataAllocated = false;
 	if (m_extent.hi.x==bounds.hi.x && m_extent.hi.y==bounds.hi.y) {
 		if (m_blockOfMapCells != nullptr && m_map!=nullptr) {
@@ -4756,9 +4837,10 @@ void Pathfinder::newMap()
 	if (!dataAllocated) {
 		m_extent = bounds;
 		DEBUG_ASSERTCRASH(m_map == nullptr, ("Can't reallocate pathfind cells."));
+		PathfindCellInfo::resizeCellInfosForMap(pathfindCellCount);
  		m_zoneManager.allocateBlocks(m_extent);
 		// Allocate cells.
-		m_blockOfMapCells = MSGNEW("PathfindMapCells") PathfindCell[(bounds.hi.x+1)*(bounds.hi.y+1)];
+		m_blockOfMapCells = MSGNEW("PathfindMapCells") PathfindCell[pathfindCellCount];
 		m_map = MSGNEW("PathfindMapCells") PathfindCellP[bounds.hi.x+1];
 		Int i;
 		for (i=0; i<=bounds.hi.x; i++) {
@@ -7516,12 +7598,14 @@ void Pathfinder::processHierarchicalCell( const ICoord2D &scanCell, const ICoord
 #if RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING
 		if (newCell->hasInfo() && (newCell->getOpen() || newCell->getClosed())) return; // already looked at this one.
 #else
-		if( !newCell->hasInfo() )
+		// GeneralsX @performance Mohammad 07/11/2026 Returning on a cell without info stops this search at the first block
+		// edge, so long paths flood the whole map instead of following a corridor. Retail-size maps keep this for replays.
+		if( !newCell->hasInfo() && !s_isBeyondRetailMap )
 		{
  			return;
 		}
 
-		if( newCell->getOpen() || newCell->getClosed() )
+		if( newCell->hasInfo() && (newCell->getOpen() || newCell->getClosed()) )
 			return; // already looked at this one.
 #endif
 
@@ -8984,6 +9068,11 @@ Path *Pathfinder::findClosestPath( Object *obj, const LocomotorSet& locomotorSet
 			}
 			if (closestDistScreenSqr < 10*10*PATHFIND_CELL_SIZE_F) {
 				skip = true;
+			}
+			// GeneralsX @bugfix Mohammad 07/11/2026 The closest cell so far can be on the near bank of a river while a route
+			// to the far bank exists, so keep searching unless the goal is really close. Retail-size maps keep the old limit.
+			if (s_isBeyondRetailMap && gotHierarchicalPath && closestDistScreenSqr >= 8*8) {
+				skip = false;
 			}
 			if (skip) {
 				continue;

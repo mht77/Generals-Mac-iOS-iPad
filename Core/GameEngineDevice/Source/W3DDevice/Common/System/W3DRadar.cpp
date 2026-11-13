@@ -279,8 +279,8 @@ void W3DRadar::drawHeroIcon( Int pixelX, Int pixelY, Int width, Int height, cons
 		radarToPixel( &ulRadar, &offsetScreen, pixelX, pixelY, width, height );
 
 		// shift from an upper left to a center focus for the icon
-		int iconWidth = image->getImageWidth();
-		int iconHeight = image->getImageHeight();
+		int iconWidth = uiScaled( image->getImageWidth() );
+		int iconHeight = uiScaled( image->getImageHeight() );
 		offsetScreen.x -= (iconWidth / 2) - 1;
 		offsetScreen.y -= iconHeight / 2;
 
@@ -301,7 +301,7 @@ void W3DRadar::drawViewBox( Int pixelX, Int pixelY, Int width, Int height )
 	ICoord2D ulStart = { 0, 0 };
 	ICoord2D start, end;
 	ICoord2D clipStart, clipEnd;
-	Real lineWidth = 1.0f;
+	Real lineWidth = static_cast<Real>( uiScaled( 1 ) );
 	Color topColor = GameMakeColor( 225, 225, 0, 255 );
 	Color bottomColor = GameMakeColor( 158, 158, 0, 255 );
 
@@ -387,11 +387,11 @@ void W3DRadar::drawSingleBeaconEvent( Int pixelX, Int pixelY, Int width, Int hei
 	ICoord2D start, end;
 	Real angle, addAngle;
 	Color startColor, endColor;
-	Real lineWidth = 1.0f;
+	Real lineWidth = static_cast<Real>( uiScaled( 1 ) );
 	UnsignedInt currentFrame = TheGameLogic->getFrame();
 	UnsignedInt frameDiff;							// frames the event has been alive for
 	Real maxEventSize = width / 10.0f;   // max size of the event marker
-	Int minEventSize = 6;     // min size of the event marker
+	Int minEventSize = uiScaled( 6 );     // min size of the event marker
 	Int eventSize;									 // current size of a marker to draw
 	const Real TIME_FROM_FULL_SIZE_TO_SMALL_SIZE = static_cast<float>(LOGICFRAMES_PER_SECOND) * 1.5;
 	Real totalAnglesToSpin = 2.0f * PI;  ///< spin around this many angles going from big to small
@@ -486,11 +486,11 @@ void W3DRadar::drawSingleGenericEvent( Int pixelX, Int pixelY, Int width, Int he
 	ICoord2D start, end;
 	Real angle, addAngle;
 	Color startColor, endColor;
-	Real lineWidth = 1.0f;
+	Real lineWidth = static_cast<Real>( uiScaled( 1 ) );
 	UnsignedInt currentFrame = TheGameLogic->getFrame();
 	UnsignedInt frameDiff;							// frames the event has been alive for
 	Real maxEventSize = width / 2.0f;   // max size of the event marker
-	Int minEventSize = 6;     // min size of the event marker
+	Int minEventSize = uiScaled( 6 );     // min size of the event marker
 	Int eventSize;									 // current size of a marker to draw
 	const Real TIME_FROM_FULL_SIZE_TO_SMALL_SIZE = static_cast<float>(LOGICFRAMES_PER_SECOND) * 1.5;
 	Real totalAnglesToSpin = 2.0f * PI;  ///< spin around this many angles going from big to small

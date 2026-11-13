@@ -236,6 +236,20 @@ void ArchiveFileSystem::loadMods()
 	}
 }
 
+// GeneralsX @feature Mohammad 08/11/2026 Lets FileSystem prefer a -mod archive over loose retail files such as
+// Data\Scripts\SkirmishScripts.scb, which would otherwise always win.
+Bool ArchiveFileSystem::isInModArchive(const Char *filename) const
+{
+	if (TheGlobalData == nullptr || TheGlobalData->m_modBIG.isEmpty())
+		return FALSE;
+
+	ArchiveFileMap::const_iterator mod = m_archiveFileMap.find(TheGlobalData->m_modBIG);
+	if (mod == m_archiveFileMap.end())
+		return FALSE;
+
+	return getArchiveFile(filename) == mod->second;
+}
+
 Bool ArchiveFileSystem::doesFileExist(const Char *filename, FileInstance instance) const
 {
 	ArchivedDirectoryInfoResult result = const_cast<ArchiveFileSystem*>(this)->getArchivedDirectoryInfo(filename);

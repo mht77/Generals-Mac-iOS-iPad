@@ -67,11 +67,14 @@ elseif(APPLE AND SAGE_USE_MOLTENVK)
   if(SAGE_DXVK_USE_LOCAL_FORK AND EXISTS "${DXVK_LOCAL_FORK_DIR}/.git")
     set(DXVK_SOURCE_DIR "${DXVK_LOCAL_FORK_DIR}")
     message(STATUS "DXVK macOS build: using local fork source at ${DXVK_SOURCE_DIR}")
-    # iOS needs Patches/dxvk-ios.patch (bundle-relative MoltenVK dlopen + SDL3
-    # drawable fixes) — apply it idempotently: skip when the working tree
-    # already carries it (reverse-check passes), fail the configure otherwise
-    # so an unpatched DXVK can never ship silently.
-    if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    # Both Apple platforms need Patches/dxvk-ios.patch: iOS for the bundle-relative
+    # MoltenVK dlopen, and iOS + macOS for the SDL3 WSI pixel-size fix (with
+    # SDL_WINDOW_HIGH_PIXEL_DENSITY the swapchain must be sized in pixels, not
+    # points, or the game renders into a quarter of the Retina drawable).
+    # Apply it idempotently: skip when the working tree already carries it
+    # (reverse-check passes), fail the configure otherwise so an unpatched DXVK
+    # can never ship silently.
+    if(APPLE)
       execute_process(
         COMMAND git -C "${DXVK_LOCAL_FORK_DIR}" apply --reverse --check "${CMAKE_SOURCE_DIR}/Patches/dxvk-ios.patch"
         RESULT_VARIABLE DXVK_PATCH_ALREADY_APPLIED
@@ -208,7 +211,11 @@ Cflags: -I\${includedir}
       GIT_SHALLOW       FALSE
       SOURCE_DIR        ${DXVK_SOURCE_DIR}
       BINARY_DIR        ${DXVK_BUILD_DIR}
-      PATCH_COMMAND     ""
+      # GeneralsX @bugfix Claude 05/07/2026 macOS needs the SDL3 WSI pixel-size fix
+      # from Patches/dxvk-ios.patch too (Retina windows: swapchain must be sized via
+      # SDL_GetWindowSizeInPixels or the game renders into a quarter of the surface).
+      # Applied idempotently so re-runs of the patch step don't fail.
+      PATCH_COMMAND     bash -c "git apply --reverse --check '${CMAKE_SOURCE_DIR}/Patches/dxvk-ios.patch' 2>/dev/null || git apply '${CMAKE_SOURCE_DIR}/Patches/dxvk-ios.patch'"
       CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env CC=clang CXX=clang++ "CFLAGS=-arch ${DXVK_HOST_ARCH} -mcpu=apple-m1" "CXXFLAGS=-arch ${DXVK_HOST_ARCH} -mcpu=apple-m1" "LDFLAGS=-arch ${DXVK_HOST_ARCH}" "${DXVK_PKG_CONFIG_ENV}" ${VULKAN_SDK_ENV_VAR} ${MESON_EXECUTABLE} setup ${DXVK_BUILD_DIR} ${DXVK_SOURCE_DIR} ${DXVK_MESON_MACHINE_ARGS} -Ddxvk_native_wsi=sdl3 --buildtype=release --reconfigure
       BUILD_COMMAND     ${NINJA_EXECUTABLE} -C ${DXVK_BUILD_DIR} src/d3d9/libdxvk_d3d9.0.dylib src/d3d8/libdxvk_d3d8.0.dylib
       INSTALL_COMMAND   ""

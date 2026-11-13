@@ -254,6 +254,9 @@ public:
 		m_pathGoalPosition.zero();
 		m_pathTimestamp = 0;
 		m_blockedRepathTimestamp = 0;
+		m_progressPos.zero();
+		m_progressFrame = 0;
+		m_progressRepaths = 0;
 		m_adjustDestinations = true;
 		m_goalLayer = LAYER_INVALID;
 	}
@@ -293,6 +296,9 @@ protected:
 	Coord3D							m_goalPosition;											///< the goal position to move to
 	PathfindLayerEnum		m_goalLayer;										///< The layer we are moving towards.
 	Coord3D				m_pathGoalPosition;									///< the position our current path leads to
+	Coord3D				m_progressPos;											///< where the unit last made progress along its path; not saved, a load just restarts the timer
+	UnsignedInt		m_progressFrame;
+	UnsignedInt		m_progressRepaths;
 private:
 	AudioHandle		m_ambientPlayingHandle;							///< Audio handle for the looping sound that we may play.
 	UnsignedInt		m_pathTimestamp;										///< time of last pathfind

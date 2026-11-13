@@ -1612,6 +1612,8 @@ StateReturnType AIInternalMoveToState::onEnter()
 	Object *obj = getMachineOwner();
 	AIUpdateInterface *ai = obj->getAI();
 	m_waitingForPath = ai->isWaitingForPath();
+	m_progressFrame = 0;
+	m_progressRepaths = 0;
 
 	if( obj->testStatus( OBJECT_STATUS_IMMOBILE ) )
 	{
@@ -1757,6 +1759,11 @@ void AIInternalMoveToState::onExit( StateExitType status )
  * Execute the moveTo behavior towards GoalPosition.
  */
 
+constexpr const UnsignedInt NO_PROGRESS_FRAMES = 5 * LOGICFRAMES_PER_SECOND;
+// A channel leaves no room to go around, so boats pass through each other at the first sign of a jam.
+constexpr const UnsignedInt BOAT_NO_PROGRESS_FRAMES = 4 * LOGICFRAMES_PER_SECOND;
+constexpr const Real NO_PROGRESS_DISTANCE = PATHFIND_CELL_SIZE_F;
+
 StateReturnType AIInternalMoveToState::update()
 {
 
@@ -1817,6 +1824,31 @@ StateReturnType AIInternalMoveToState::update()
 		m_blockedRepathTimestamp = TheGameLogic->getFrame();
 		// Intense debug logging jba.
 		//DEBUG_LOG(("Info - Blocked - recomputing."));
+	}
+
+	// GeneralsX @bugfix Mohammad 07/11/2026 A unit pressed against the side of a bridge, or blocked while it still has to
+	// turn, never counts as stuck, so nothing would repath it. If a new path doesn't help, it may also pass through units
+	// for a moment, as retail does when blocked and stuck. Retail-size maps keep this for replay compatibility.
+	if (Pathfinder::isBeyondRetailMap() && ai->isDoingGroundMovement())
+	{
+		const UnsignedInt now = TheGameLogic->getFrame();
+		const Real dx = obj->getPosition()->x - m_progressPos.x;
+		const Real dy = obj->getPosition()->y - m_progressPos.y;
+		if (m_progressFrame == 0 || dx*dx + dy*dy > sqr(NO_PROGRESS_DISTANCE))
+		{
+			m_progressPos = *obj->getPosition();
+			m_progressFrame = now;
+			m_progressRepaths = 0;
+		}
+		else if (now - m_progressFrame > (obj->isKindOf(KINDOF_BOAT) ? BOAT_NO_PROGRESS_FRAMES : NO_PROGRESS_FRAMES))
+		{
+			forceRecompute = true;
+			m_progressFrame = now;
+			if (++m_progressRepaths > 1 || obj->isKindOf(KINDOF_BOAT))
+			{
+				ai->setIgnoreCollisionTime(2*LOGICFRAMES_PER_SECOND);
+			}
+		}
 	}
 
 	//Determine if we are on a cliff cell... if so, use the climbing model condition
@@ -7174,6 +7206,60 @@ AsciiString AIHuntState::getName(  ) const
 #endif
 
 //----------------------------------------------------------------------------------------------------------
+// GeneralsX @feature Mohammad 03/11/2026 Hunt filter for HuntFromWater units: without it a boat locks onto the
+// nearest enemy inland, cannot path to it, and picks the same victim again on every scan.
+class PartitionFilterReachableFromWater : public PartitionFilter
+{
+public:
+	PartitionFilterReachableFromWater(const Object *hunter) : m_hunter(hunter) { }
+protected:
+	virtual Bool allow(Object *objOther) override;
+#if defined(RTS_DEBUG)
+	virtual const char* debugGetName() override { return "PartitionFilterReachableFromWater"; }
+#endif
+private:
+	const Object *m_hunter;
+};
+
+Bool PartitionFilterReachableFromWater::allow(Object *objOther)
+{
+	const AIUpdateInterface *ai = m_hunter->getAI();
+	if (ai == nullptr)
+		return false;
+
+	// The largest range of a weapon that can hit this victim: a gunboat's anti-air gun outranges its ground gun.
+	const Int needed = objOther->isAirborneTarget() ? (WEAPON_ANTI_AIRBORNE_VEHICLE | WEAPON_ANTI_AIRBORNE_INFANTRY) : WEAPON_ANTI_GROUND;
+	Real range = 0.0f;
+	for (Int slot = PRIMARY_WEAPON; slot < WEAPONSLOT_COUNT; ++slot)
+	{
+		const Weapon *weapon = m_hunter->getWeaponInWeaponSlot((WeaponSlotType)slot);
+		if (weapon && (weapon->getAntiMask() & needed))
+			range = max(range, weapon->getAttackRange(m_hunter));
+	}
+	if (range <= 0.0f)
+		return false;
+	range *= 0.9f;
+
+	enum { RINGS = 4, SPOKES = 16 };
+	const Coord3D *target = objOther->getPosition();
+	for (Int ring = 0; ring <= RINGS; ++ring)
+	{
+		const Real radius = range * ring / RINGS;
+		const Int spokes = ring == 0 ? 1 : SPOKES;
+		for (Int i = 0; i < spokes; ++i)
+		{
+			const Real angle = (2.0f * PI * i) / SPOKES;
+			Coord3D pos = *target;
+			pos.x += radius * Cos(angle);
+			pos.y += radius * Sin(angle);
+			if (TheAI->pathfinder()->clientSafeQuickDoesPathExist(ai->getLocomotorSet(), m_hunter->getPosition(), &pos))
+				return true;
+		}
+	}
+	return false;
+}
+
+//----------------------------------------------------------------------------------------------------------
 StateReturnType AIHuntState::update()
 {
 
@@ -7210,17 +7296,22 @@ StateReturnType AIHuntState::update()
 			teamVictim = owner->getTeam()->getTeamTargetObject();
 		}
 		Object* victim = nullptr;
+		const Bool fromWater = owner->getTemplate()->isHuntFromWater();
 		if (teamVictim && info==nullptr)
 		{
 			victim = teamVictim;
 		}
 		else
 		{
+			// GeneralsX @feature Mohammad 03/11/2026 Boats also shell buildings, since most of a base is out of their reach.
+			PartitionFilterReachableFromWater filterReachable(owner);
+			const UnsignedInt qualifiers = fromWater ? (AI::CAN_ATTACK | AI::ATTACK_BUILDINGS) : AI::CAN_ATTACK;
+			PartitionFilter *reachable = fromWater ? &filterReachable : nullptr;
 			// do NOT do line of sight check - we want to find everything
-			victim = TheAI->findClosestEnemy( owner, 9999.9f, AI::CAN_ATTACK, info );
+			victim = TheAI->findClosestEnemy( owner, 9999.9f, qualifiers, info, reachable );
 			if (victim==nullptr && owner->getControllingPlayer() && owner->getControllingPlayer()->getUnitsShouldHunt()) {
 				// If we are doing an all hunt, try hunting without the attack priority info. jba.
-				victim = TheAI->findClosestEnemy(owner, 9999.9f, AI::CAN_ATTACK, nullptr);
+				victim = TheAI->findClosestEnemy(owner, 9999.9f, qualifiers, nullptr, reachable);
 			}
 			if (owner->getTeam()->getPrototype()->getTemplateInfo()->m_attackCommonTarget)
 			{
@@ -7250,7 +7341,12 @@ StateReturnType AIHuntState::update()
 		{
 			m_huntMachine->setState( AI_ATTACK_OBJECT );
 		}
-		if (owner->getControllingPlayer() && owner->getControllingPlayer()->getUnitsShouldHunt()==FALSE) {
+		// GeneralsX @feature Mohammad 03/11/2026 Boats have no other orders, so they keep looking, less often.
+		if (fromWater && victim == nullptr)
+		{
+			m_nextEnemyScanTime = now + 10 * ENEMY_SCAN_RATE;
+		}
+		else if (owner->getControllingPlayer() && owner->getControllingPlayer()->getUnitsShouldHunt()==FALSE) {
 			// If we are not doing an all hunt, then exit hunt state - no more victims.
 			if (m_huntMachine->getCurrentStateID() == AI_IDLE && victim==nullptr) {
 				return STATE_SUCCESS; // we killed everything :) jba.

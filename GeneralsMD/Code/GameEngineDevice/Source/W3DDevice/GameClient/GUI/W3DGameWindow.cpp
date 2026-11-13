@@ -328,6 +328,13 @@ void W3DGameWinDefaultDraw( GameWindow *window, WinInstanceData *instData )
 			start.y = origin.y + instData->m_imageOffset.y;
 			end.x = start.x + size.x;
 			end.y = start.y + size.y;
+			if( instData->m_canvasImageSize.x > 0 )
+			{
+				start.x += instData->m_canvasImageOffset.x;
+				start.y += instData->m_canvasImageOffset.y;
+				end.x = start.x + instData->m_canvasImageSize.x;
+				end.y = start.y + instData->m_canvasImageSize.y;
+			}
 			TheWindowManager->winDrawImage( image, start.x, start.y, end.x, end.y );
 
 		}
@@ -384,6 +391,12 @@ void W3DGameWinDefaultDraw( GameWindow *window, WinInstanceData *instData )
 		ICoord2D pos, size;
 		window->winGetScreenPosition( &pos.x, &pos.y );
 		window->winGetSize( &size.x, &size.y );
+		if( instData->m_canvasImageSize.x > 0 )
+		{
+			pos.x += instData->m_canvasImageOffset.x;
+			pos.y += instData->m_canvasImageOffset.y;
+			size = instData->m_canvasImageSize;
+		}
 
 		TheDisplay->drawVideoBuffer( instData->m_videoBuffer, pos.x, pos.y, pos.x + size.x, pos.y + size.y );
 	}
