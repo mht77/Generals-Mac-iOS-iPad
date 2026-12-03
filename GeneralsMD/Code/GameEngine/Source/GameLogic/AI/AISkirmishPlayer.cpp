@@ -107,6 +107,7 @@ void AISkirmishPlayer::processBaseBuilding()
 		BuildListInfo	*powerInfo = nullptr;
 		Bool isUnderPowered = !m_player->getEnergy()->hasSufficientPower();
 		Bool powerUnderConstruction = false;
+		Int numCommandCenters = -1;
 		for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
 		{
 			AsciiString name = info->getTemplateName();
@@ -193,10 +194,21 @@ void AISkirmishPlayer::processBaseBuilding()
 				continue; // already built.
 			}
 			// Make sure it is safe to build here.
-			if (!isLocationSafe(info->getLocation(), curPlan)) {
+			// GeneralsX @bugfix Mohammad 14/11/2026 A shore building searches for another site when its own is unsafe.
+			if (!curPlan->isBuildOnShore() && !isLocationSafe(info->getLocation(), curPlan)) {
 				continue;
 			}
-			if (info->isPriorityBuild()) {
+			Bool isPriorityEntry = info->isPriorityBuild();
+			// GeneralsX @feature Mohammad 14/11/2026 Retail build lists give the command center no rebuilds and no script
+			// asks for it, so a skirmish AI that loses it can never make dozers again. With RebuildCommandCenter set, a
+			// missing command center is built ahead of everything else while the player owns none.
+			if (!isPriorityEntry && TheAI->getAiData()->m_rebuildCommandCenter && curPlan->isKindOf(KINDOF_COMMANDCENTER)) {
+				if (numCommandCenters < 0) {
+					numCommandCenters = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_COMMANDCENTER), KINDOFMASK_NONE);
+				}
+				isPriorityEntry = numCommandCenters == 0;
+			}
+			if (isPriorityEntry) {
 				// Always take priority build, unless we already have priority build.
 				if (!isPriority) {
 					bldgPlan = curPlan;

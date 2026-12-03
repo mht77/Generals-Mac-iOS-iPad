@@ -517,8 +517,10 @@ Object *AIPlayer::buildStructureNow(const ThingTemplate *bldgPlan, BuildListInfo
 // its production exit, which a build-list spot and angle almost never have. Search square rings outward from pos
 // for the nearest dry spot and facing (16 directions) whose exit lands in water, then run the full legality check.
 // The pathfinder cell types make the pre-filter cheap; the search order is fixed, so every client agrees.
-static Bool findShoreSite(const ThingTemplate *bldgPlan, const Object *dozer, Player *player, Coord3D *pos, Real *angle,
-	Bool *sawWater)
+// GeneralsX @bugfix Mohammad 14/11/2026 Skip shore an enemy holds: neighbouring bases share an arm tip on the river
+// maps, and a shipyard started beside an enemy's was destroyed before it finished, every game.
+static Bool findShoreSite(AIPlayer *ai, const ThingTemplate *bldgPlan, const Object *dozer, Player *player, Coord3D *pos,
+	Real *angle, Bool *sawWater)
 {
 	*sawWater = FALSE;
 	Coord3D exit;
@@ -560,6 +562,8 @@ static Bool findShoreSite(const ThingTemplate *bldgPlan, const Object *dozer, Pl
 				if (frontCell == nullptr || frontCell->getType() != PathfindCell::CELL_WATER)
 					continue;
 				*sawWater = TRUE;
+				if (!ai->isLocationSafe(&site, bldgPlan))
+					break;
 				if (TheBuildAssistant->isLocationLegalToBuild(&site, bldgPlan, facing, options, dozer, player) == LBC_OK)
 				{
 					*pos = site;
@@ -603,15 +607,16 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 	}
 
 	// GeneralsX @feature Mohammad 03/11/2026 Shore buildings get their own search; remember the site so a rebuild
-	// goes straight back to it.
+	// goes straight back to it, unless an enemy now holds it.
 	if( bldgPlan->isBuildOnShore() &&
-			TheBuildAssistant->isLocationLegalToBuild( &pos, bldgPlan, angle,
+			( TheBuildAssistant->isLocationLegalToBuild( &pos, bldgPlan, angle,
 																								 BuildAssistant::CLEAR_PATH |
 																								 BuildAssistant::TERRAIN_RESTRICTIONS |
 																								 BuildAssistant::NO_OBJECT_OVERLAP,
-																								 dozer, m_player ) != LBC_OK ) {
+																								 dozer, m_player ) != LBC_OK ||
+				!isLocationSafe( &pos, bldgPlan ) ) ) {
 		Bool sawWater;
-		if( !findShoreSite( bldgPlan, dozer, m_player, &pos, &angle, &sawWater ) ) {
+		if( !findShoreSite( this, bldgPlan, dozer, m_player, &pos, &angle, &sawWater ) ) {
 			// No water within reach never changes, so stop retrying the full search on dry maps.
 			if( !sawWater )
 				info->setNumRebuilds( 0 );

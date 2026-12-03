@@ -1,10 +1,8 @@
 ; Skirmish AI for the naval generals, embedded into each river map (scripts/tooling/mods/skirmish_ai.py embed).
 ; Maps hold at most 16 players: 12 retail generals + neutral + civilian leave room for one, so the river maps drop
 ; the GLA Stealth General's AI side. Other maps keep it, and humans can still play Stealth on the river maps.
-; Naval generals lack most tanks and artillery, so the AI's units of those kinds become boats. Retail team scripts guard
-; and attack land areas, so boats get teams of their own that hunt (Boats, BoatScript). Only attack waves keep boats,
-; at most two of each boat per team (or Max <n>); guard, alert and anti-air teams lose them. Escort units that a boat
-; can't stand in for (anti-air, anti-infantry) become TOW Humvees; GLA bomb trucks stay unbuildable.
+; Naval generals keep their base faction's whole army, so the cloned AI builds it as usual; each attack wave that uses
+; a BoatCopy unit also gets a "<team> Boats" copy, as the Elite AIs below do.
 Drop SkirmishGLAStealthGeneral
 
 Clone SkirmishAmerica => SkirmishAmericaNavalGeneral
@@ -12,12 +10,9 @@ Clone SkirmishAmerica => SkirmishAmericaNavalGeneral
   Rename AmericaCommandCenter => Navy_AmericaCommandCenter
   Rename AmericaVehicleDozer => Navy_AmericaVehicleDozer
   Rename AmericaWarFactory => Navy_AmericaWarFactory
-  Rename AmericaTankCrusader => Navy_AmericaPTBoat
-  Rename AmericaTankAvenger => AmericaVehicleHumvee
-  Rename AmericaTankMicrowave => AmericaVehicleHumvee
-  Rename AmericaTankPaladin => Navy_AmericaBattleship
-  Rename AmericaVehicleTomahawk => Navy_AmericaBattleship
-  Boats = Navy_AmericaPTBoat Navy_AmericaBattleship
+  BoatCopy AmericaTankPaladin => Navy_AmericaBattleship Max 4
+  BoatCopy AmericaVehicleTomahawk => Navy_AmericaBattleship Max 4
+  BoatCopy AmericaVehicleHumvee => Navy_AmericaPTBoat
   BoatScript = USA Hunt Air
 End
 
@@ -26,12 +21,8 @@ Clone SkirmishChina => SkirmishChinaNavalGeneral
   Rename ChinaCommandCenter => Navy_ChinaCommandCenter
   Rename ChinaVehicleDozer => Navy_ChinaVehicleDozer
   Rename ChinaWarFactory => Navy_ChinaWarFactory
-  Rename ChinaTankDragon => Navy_ChinaGunboat
-  Rename ChinaTankECM => Navy_ChinaGunboat
-  Rename ChinaTankOverlord => Navy_ChinaInfernoBoat
-  Rename ChinaVehicleInfernoCannon => Navy_ChinaInfernoBoat
-  Rename ChinaVehicleNukeLauncher => Navy_ChinaInfernoBoat
-  Boats = Navy_ChinaGunboat Navy_ChinaInfernoBoat
+  BoatCopy ChinaVehicleInfernoCannon => Navy_ChinaInfernoBoat
+  BoatCopy ChinaTankGattling => Navy_ChinaGunboat
   BoatScript = China Hunt Air
 End
 
@@ -40,12 +31,8 @@ Clone SkirmishGLA => SkirmishGLANavalGeneral
   Rename GLACommandCenter => Navy_GLACommandCenter
   Rename GLAInfantryWorker => Navy_GLAInfantryWorker
   Rename GLAArmsDealer => Navy_GLAArmsDealer
-  Rename GLAVehicleQuadCannon => Navy_GLARaiderBoat
-  Rename GLAVehicleToxinTruck => Navy_GLARaiderBoat
-  Rename GLAVehicleRocketBuggy => Navy_GLARocketBoat
-  Rename GLATankMarauder => Navy_GLARocketBoat
-  Rename GLAVehicleScudLauncher => Navy_GLARocketBoat
-  Boats = Navy_GLARaiderBoat Navy_GLARocketBoat
+  BoatCopy GLAVehicleRocketBuggy => Navy_GLARocketBoat
+  BoatCopy GLAVehicleTechnical => Navy_GLARaiderBoat
   BoatScript = GLA Hunt Air
 End
 

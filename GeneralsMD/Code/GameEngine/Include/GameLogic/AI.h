@@ -219,6 +219,7 @@ public:
 	Int  m_vehiclePathfindDiameter;  // Diameter of path in cells for vehicles.
 
 	Int  m_rebuildDelaySeconds;  // Seconds to delay rebuilding after a base building is destroyed or captured.
+	Bool m_rebuildCommandCenter; // GeneralsX @feature Mohammad 14/11/2026 Skirmish AI rebuilds a lost command center; off in retail data.
 
 	Real  m_supplyCenterSafeRadius;  // Radius to scan for enemies to determine safety.
 

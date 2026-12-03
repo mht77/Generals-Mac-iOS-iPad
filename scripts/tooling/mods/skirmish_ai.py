@@ -661,6 +661,7 @@ class CloneSpec:
     boats: List[str] = field(default_factory=list)
     boat_caps: Dict[str, int] = field(default_factory=dict)
     boat_script: str = ""
+    boat_copies: Dict[str, str] = field(default_factory=dict)
 
 
 def parse_boats(words: List[str], number: int) -> Tuple[List[str], Dict[str, int]]:
@@ -694,7 +695,8 @@ class ModifySpec:
 
 def parse_spec(text: str) -> Tuple[List[str], List[CloneSpec], List[ModifySpec]]:
     """Drop <player> lines, Clone <source> => <target> blocks (Faction = ..., Rename <old> => <new>,
-    Boats = <unit> [Max <n>] ..., BoatScript = <script>, End) and Modify <player> blocks (From <player>,
+    Boats = <unit> [Max <n>] ..., BoatCopy <unit> => <boat> [Max <n>], BoatScript = <script>, End) and Modify
+    <player> blocks (From <player>,
     Rename <old> => <new>, BoatCopy <unit> => <boat> [Max <n>], BoatScript = <script>, End)."""
     drops, clones, modifies, current = [], [], [], None
     for number, raw in enumerate(text.splitlines(), 1):
@@ -720,7 +722,7 @@ def parse_spec(text: str) -> Tuple[List[str], List[CloneSpec], List[ModifySpec]]
             boats, caps = parse_boats(rest.lstrip("= ").split(), number)
             current.boats += boats
             current.boat_caps.update(caps)
-        elif current is not None and word == "BoatCopy" and isinstance(current, ModifySpec):
+        elif current is not None and word == "BoatCopy":
             unit, _, target = rest.partition("=>")
             boat, *cap = target.split()
             current.boat_copies[unit.strip()] = boat
@@ -740,8 +742,8 @@ def parse_spec(text: str) -> Tuple[List[str], List[CloneSpec], List[ModifySpec]]
             else:
                 if not (current.source and current.target and current.faction):
                     raise ValueError(f"spec:{number}: Clone needs a source, a target and a Faction")
-                if bool(current.boats) != bool(current.boat_script):
-                    raise ValueError(f"spec:{number}: Boats and BoatScript go together")
+                if bool(current.boats or current.boat_copies) != bool(current.boat_script):
+                    raise ValueError(f"spec:{number}: Boats or BoatCopy and BoatScript go together")
                 clones.append(current)
             current = None
         else:
@@ -1021,12 +1023,18 @@ def embed_skirmish_ai(map_bytes: bytes, scb_bytes: bytes, drops: List[str], clon
         if clone:
             owned, renamer = clone_teams(sb_teams, sb_owner, sb_name, source, name, clone.renames)
             script_list = renamer.node(script_list)
+            if clone.boat_script and clone.boat_script not in script_names(script_list):
+                raise ValueError(f"{source} has no script '{clone.boat_script}'")
             if clone.boats:
                 if clone.boat_script not in script_names(script_list):
                     raise ValueError(f"{source} has no script '{clone.boat_script}'")
                 owned, pure, split, dropped = naval_teams(owned, sb, clone.boats, clone.boat_script, clone.boat_caps)
                 print(f"{name}: {pure} boat-only waves hunt with '{clone.boat_script}', {split} mixed waves split, "
                       f"{dropped} other boat-only teams dropped", file=sys.stderr)
+            if clone.boat_copies:
+                copies = boat_team_copies(owned, sb, clone.boat_copies, clone.boat_script, clone.boat_caps)
+                owned = owned + copies
+                print(f"{name}: {len(copies)} attack waves get a boat copy", file=sys.stderr)
         lists[i] = keys.node(script_list)
         teams += [keys.pairs(t) for t in owned]
     sides.teams = teams
