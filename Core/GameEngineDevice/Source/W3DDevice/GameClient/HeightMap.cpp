@@ -1694,8 +1694,6 @@ void HeightMapRenderObjClass::updateCenter(CameraClass *camera, const Vector3 *c
 		Vector3 rayDirectionPt;
 		// the projected ray has the same origin as the camera
 		rayLocation = camera_location;
-		// determine the location of the screen coordinate in camera-model space
-		const ViewportClass &viewport = camera->Get_Viewport();
 		Int i, j, minHt;
 
 		Real intersectionZ;
@@ -1706,13 +1704,12 @@ void HeightMapRenderObjClass::updateCenter(CameraClass *camera, const Vector3 *c
 				if (cur<minHt) minHt = cur;
 			}
 		}
-		intersectionZ = (float)minHt;
+		// GeneralsX @bugfix Claude 13/11/2026 The height samples are not in world units.
+		intersectionZ = (float)minHt * MAP_HEIGHT_SCALE;
 	//	float aspect = camera->Get_Aspect_Ratio();
 
 		Vector2 min,max;
 		camera->Get_View_Plane(min,max);
-		float xscale = (max.X - min.X);
-		float yscale = (max.Y - min.Y);
 
 		float zmod = -1.0; // Scene->vpd; // Note: view plane distance is now always 1.0 from the camera
 		float minX = 200000;
@@ -1721,8 +1718,9 @@ void HeightMapRenderObjClass::updateCenter(CameraClass *camera, const Vector3 *c
 		float maxY = -minY;
 		for (i=0; i<2; i++) {
 			for (j=0; j<2; j++) {
-				float xmod = (-i + 0.5 + viewport.Min.X) * zmod * xscale;// / aspect;
-				float ymod = (j - 0.5 - viewport.Min.Y) * zmod * yscale;// * aspect;
+				// GeneralsX @bugfix Claude 13/11/2026 The view plane need not be centered on the camera axis.
+				float xmod = i ? max.X : min.X;
+				float ymod = j ? min.Y : max.Y;
 
 				// transform the screen coordinates by the camera's matrix into world coordinates.
 				float x = zmod * camera_matrix[0][2] + xmod * camera_matrix[0][0] + ymod * camera_matrix[0][1];

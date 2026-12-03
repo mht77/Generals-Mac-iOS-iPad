@@ -295,6 +295,7 @@ private:
 	Bool m_cameraAreaConstraintsValid; ///< If false, recalculates the camera area constraints in the next render update
 	Bool m_recalcCameraConstraintsAfterScrolling; ///< Recalculates the camera area constraints after the user has moved the camera
 	Bool m_recalcCamera; ///< Recalculates the camera transform in the next render update
+	Int m_terrainDrawSizeForView; ///< Largest terrain draw size that the view has needed on this map
 
 	Real getHeightAroundPos(Real x, Real y, Real terrainSampleSize = TERRAIN_SAMPLE_SIZE) const;
 	Real getCameraOffsetZ() const;
@@ -304,6 +305,7 @@ private:
 	Real getMaxZoom(Real x, Real y) const;
 	void updateCameraTransform(); ///< update the transform matrix of m_3DCamera, based on m_pos & m_angle
 	void updateCameraClipPlanes(const Matrix3D &transform);
+	void updateViewPlane(); ///< Extends the view plane below the part of the view that the control bar leaves uncovered
 	void setCameraTransform(const Matrix3D &transform);
 	void buildCameraPosition(Vector3 &sourcePos, Vector3 &targetPos);
 	void buildCameraTransform(Matrix3D *transform, const Vector3 &sourcePos, const Vector3 &targetPos); ///< calculate (but do not set) the transform matrix of m_3DCamera, based on m_pos & m_angle
@@ -312,6 +314,8 @@ private:
 	void updateCameraAreaConstraints();
 	void calcCameraAreaConstraints(); ///< Recalculates the camera area constraints
 	Real calcCameraAreaOffset(Real maxEdgeZ);
+	Bool calcViewBottomOffset(Real maxEdgeZ, Coord2D &offset); ///< False where the view's bottom edge needs no constraint of its own
+	void invalidateCameraAreaConstraintsForAngle();
 	void clipCameraIntoAreaConstraints();
 	Bool isWithinCameraAreaConstraints() const;
 	Bool isWithinCameraHeightConstraints() const;
@@ -328,6 +332,7 @@ private:
 	void getAxisAlignedViewRegion(Region3D &axisAlignedRegion);	///< Find 3D Region enclosing all possible drawables.
 	void calcDeltaScroll(Coord2D &screenDelta);
 	void updateTerrain();
+	Int calcTerrainDrawSizeForView() const; ///< Edge length in cells of the terrain that the view can look at from its highest position
 
 	// (gth) C&C3 animation controlled camera feature
 	Bool				m_isCameraSlaved;

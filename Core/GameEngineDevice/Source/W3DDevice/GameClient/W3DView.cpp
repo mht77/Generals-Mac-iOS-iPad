@@ -192,6 +192,7 @@ W3DView::W3DView()
 
 	m_cameraAreaConstraints.zero();
 	m_recalcCamera = false;
+	m_terrainDrawSizeForView = 0;
 
 }
 
@@ -215,6 +216,7 @@ void W3DView::setHeight(Int height)
 
 	Vector2 vMin,vMax;
 	m_3DCamera->Set_Aspect_Ratio((Real)getWidth()/(Real)height);
+	updateViewPlane();
  	m_3DCamera->Get_Viewport(vMin,vMax);
  	vMax.Y=(Real)(m_originY+height)/(Real)TheDisplay->getHeight();
  	m_3DCamera->Set_Viewport(vMin,vMax);
@@ -242,9 +244,29 @@ void W3DView::setWidth(Int width)
 	//we want to maintain the same scale, so we'll need to adjust the fov.
 	//default W3D fov for full-screen is 50 degrees.
 	m_3DCamera->Set_View_Plane((Real)width/(Real)TheDisplay->getWidth()*DEG_TO_RADF(50.0f),-1);
+	updateViewPlane();
 
 	m_cameraAreaConstraintsValid = false;
 	m_recalcCamera = true;
+}
+
+//-------------------------------------------------------------------------------------------------
+// GeneralsX @feature Claude 13/11/2026 Where the control bar covers the bottom of the view, the
+// camera keeps the perspective of the part above it and the view plane is extended downward only.
+// What is seen above the control bar then stays as it was when the view ended there.
+//-------------------------------------------------------------------------------------------------
+void W3DView::updateViewPlane()
+{
+	const Int uncoveredHeight = getUncoveredHeight();
+	if (uncoveredHeight <= 0 || uncoveredHeight >= getHeight() || getWidth() <= 0)
+		return;
+
+	Vector2 vMin,vMax;
+	m_3DCamera->Get_View_Plane(vMin,vMax);
+	const Real uncoveredHalfHeight = vMax.X * (Real)uncoveredHeight / (Real)getWidth();
+	vMax.Y = uncoveredHalfHeight;
+	vMin.Y = uncoveredHalfHeight * (1.0f - 2.0f * (Real)getHeight() / (Real)uncoveredHeight);
+	m_3DCamera->Set_View_Plane(vMin,vMax);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -561,6 +583,9 @@ void W3DView::calcCameraAreaConstraints()
 		offset = std::min(offset, (mapRegion.hi.x - mapRegion.lo.x) / 2);
 		offset = std::min(offset, (mapRegion.hi.y - mapRegion.lo.y) / 2);
 
+		Coord2D bottomOffset;
+		const Bool hasBottomOffset = calcViewBottomOffset(m_pos.z, bottomOffset);
+
 		// Revert the 3D camera transform.
 		m_3DCamera->Set_Transform(prevCameraTransform);
 
@@ -568,6 +593,20 @@ void W3DView::calcCameraAreaConstraints()
 		m_cameraAreaConstraints.hi.x = mapRegion.hi.x - offset;
 		m_cameraAreaConstraints.lo.y = mapRegion.lo.y + offset;
 		m_cameraAreaConstraints.hi.y = mapRegion.hi.y - offset;
+
+		if (hasBottomOffset)
+		{
+			Region2D &area = m_cameraAreaConstraints;
+			area.lo.x = std::max(area.lo.x, mapRegion.lo.x - bottomOffset.x);
+			area.hi.x = std::min(area.hi.x, mapRegion.hi.x - bottomOffset.x);
+			area.lo.y = std::max(area.lo.y, mapRegion.lo.y - bottomOffset.y);
+			area.hi.y = std::min(area.hi.y, mapRegion.hi.y - bottomOffset.y);
+
+			if (area.lo.x > area.hi.x)
+				area.lo.x = area.hi.x = (area.lo.x + area.hi.x) / 2;
+			if (area.lo.y > area.hi.y)
+				area.lo.y = area.hi.y = (area.lo.y + area.hi.y) / 2;
+		}
 
 		m_cameraAreaConstraintsValid = true;
 	}
@@ -582,8 +621,9 @@ Real W3DView::calcCameraAreaOffset(Real maxEdgeZ)
 	Vector3 rayEnd;
 
 	// Pick at the center
+	// GeneralsX @tweak Claude 13/11/2026 The camera looks at the middle of the uncovered part of the view.
 	screen.x = 0.5f * getWidth() + m_originX;
-	screen.y = 0.5f * getHeight() + m_originY;
+	screen.y = 0.5f * getUncoveredHeight() + m_originY;
 	getPickRay(&screen, &rayStart, &rayEnd);
 
 	// Looking at the horizon would yield infinite numbers.
@@ -594,7 +634,6 @@ Real W3DView::calcCameraAreaOffset(Real maxEdgeZ)
 	center.y = Vector3::Find_Y_At_Z(maxEdgeZ, rayStart, rayEnd);
 
 	const Bool isLookingDown = rayStart.Z >= rayEnd.Z;
-	// GeneralsX @tweak Claude 13/11/2026 Measured to the control bar's top edge, or the map's border could not be scrolled out from behind it.
 	const Real height = isLookingDown ? getUncoveredHeight() : 0.0f;
 	screen.y = height + m_originY;
 	getPickRay(&screen, &rayStart, &rayEnd);
@@ -615,6 +654,58 @@ Real W3DView::calcCameraAreaOffset(Real maxEdgeZ)
 	}
 
 	return offset;
+}
+
+//-------------------------------------------------------------------------------------------------
+// GeneralsX @feature Claude 14/11/2026 Where the view continues beside the control bar, its bottom
+// edge is kept on the map too, so that the area beyond the map does not show there. This is the
+// way from the camera position to the ground at the bottom edge.
+//-------------------------------------------------------------------------------------------------
+Bool W3DView::calcViewBottomOffset(Real maxEdgeZ, Coord2D &offset)
+{
+	if (getUncoveredHeight() >= getHeight() || TheGlobalData->m_debugAI)
+		return false;
+
+	ICoord2D screen;
+	Vector3 rayStart;
+	Vector3 rayEnd;
+
+	screen.x = 0.5f * getWidth() + m_originX;
+	screen.y = 0.5f * getUncoveredHeight() + m_originY;
+	getPickRay(&screen, &rayStart, &rayEnd);
+
+	if (rayStart.Z - rayEnd.Z < 1.0f)
+		return false;
+
+	const Real centerX = Vector3::Find_X_At_Z(maxEdgeZ, rayStart, rayEnd);
+	const Real centerY = Vector3::Find_Y_At_Z(maxEdgeZ, rayStart, rayEnd);
+
+	screen.y = getHeight() + m_originY;
+	getPickRay(&screen, &rayStart, &rayEnd);
+
+	if (rayStart.Z - rayEnd.Z < 1.0f)
+		return false;
+
+	offset.x = Vector3::Find_X_At_Z(maxEdgeZ, rayStart, rayEnd) - centerX;
+	offset.y = Vector3::Find_Y_At_Z(maxEdgeZ, rayStart, rayEnd) - centerY;
+
+	// The shroud beyond the map already darkens the last half shroud cell of the map.
+	const Real length = offset.length();
+	if (length > 0.0f)
+	{
+		const Real scale = (length + 0.5f * TheGlobalData->m_partitionCellSize) / length;
+		offset.x *= scale;
+		offset.y *= scale;
+	}
+	return true;
+}
+
+//-------------------------------------------------------------------------------------------------
+void W3DView::invalidateCameraAreaConstraintsForAngle()
+{
+	// The constraints only turn with the camera where they follow the view's bottom edge.
+	if (getUncoveredHeight() < getHeight())
+		m_cameraAreaConstraintsValid = false;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -847,6 +938,7 @@ void W3DView::setCameraTransform(const Matrix3D &transform)
 
 #if defined(RTS_DEBUG)
 	m_3DCamera->Set_View_Plane( m_FOV, -1 );
+	updateViewPlane();
 #endif
 
 	m_3DCamera->Set_Transform(transform);
@@ -2177,6 +2269,7 @@ void W3DView::setAngle( Real radians )
 
 	stopDoingScriptedCamera();
 	m_CameraArrivedAtWaypointOnPathFlag = false;
+	invalidateCameraAreaConstraintsForAngle();
 	m_recalcCamera = true;
 }
 
@@ -2211,6 +2304,7 @@ void W3DView::setAngleToDefault()
 {
 	View::setAngleToDefault();
 
+	invalidateCameraAreaConstraintsForAngle();
 	m_recalcCamera = true;
 }
 
@@ -2651,7 +2745,8 @@ void W3DView::lookAt( const Coord3D *o )
 		Vector3 intersection(0,0,0);
 
 		rayStart = m_3DCamera->Get_Position();	//get camera location
-		m_3DCamera->Un_Project(rayEnd,Vector2(0.0f,0.0f));	//get world space point
+		// GeneralsX @tweak Claude 13/11/2026 A point on the camera axis; the middle of the view plane is off it when the plane is extended.
+		Matrix3D::Transform_Vector(m_3DCamera->Get_Transform(), Vector3(0.0f,0.0f,-1.0f), &rayEnd);	//get world space point
 		rayEnd -= rayStart;	//vector camera to world space point
 		rayEnd.Normalize();	//make unit vector
 		rayEnd *= m_3DCamera->Get_Depth();	//adjust length to reach far clip plane
@@ -2699,6 +2794,7 @@ void W3DView::initHeightForMap()
 	m_initialGroundLevel = min(MAX_GROUND_LEVEL, accurateGroundLevel);
 #endif
 
+	m_terrainDrawSizeForView = 0;
 	resetPivotToGround();
 }
 
@@ -3379,6 +3475,7 @@ void W3DView::rotateCameraOneFrame()
 		{
 			View::setAngle(m_rcInfo.angle.endAngle);
 		}
+		invalidateCameraAreaConstraintsForAngle();
 	}
 }
 
@@ -3734,6 +3831,56 @@ void W3DView::Add_Camera_Shake (const Coord3D & position,float radius,float dura
 	CameraShakerSystem.Add_Camera_Shake(vpos,radius,duration,power);
 }
 
+//-------------------------------------------------------------------------------------------------
+// GeneralsX @bugfix Claude 13/11/2026 The normal draw size covers a 4:3 view from the retail camera
+// height and leaves the corners of a wider or higher view without terrain. This is the diameter of
+// the ground that the view can see from its highest position at the lowest normal pitch, so that a
+// square of that size holds it whichever way the camera is turned.
+//-------------------------------------------------------------------------------------------------
+Int W3DView::calcTerrainDrawSizeForView() const
+{
+	constexpr const Int maxDrawSize = 1 + 16 * VERTEX_BUFFER_TILE_LENGTH;
+	// The draw area is centered on an estimate of the visible cells that is this coarse.
+	constexpr const Int centerMargin = VERTEX_BUFFER_TILE_LENGTH / 2;
+
+	Vector2 vMin,vMax;
+	m_3DCamera->Get_View_Plane(vMin,vMax);
+
+	const Real sinPitch = sin(ViewDefaultLowPitchRadians);
+	const Real cosPitch = cos(ViewDefaultLowPitchRadians);
+	// The camera keeps its height above the highest terrain around it, so it can be this much
+	// higher above the terrain that it looks at.
+	const Real terrainRelief = TheTerrainRenderObject->getMaxHeight() - TheTerrainRenderObject->getMinHeight();
+	const Real cameraHeights[] = { m_maxHeightAboveGround, m_maxHeightAboveGround + terrainRelief };
+
+	Vector2 groundPoints[8];
+	Int numPoints = 0;
+	for (const Real cameraHeight : cameraHeights)
+	{
+		for (Int corner = 0; corner < 4; ++corner)
+		{
+			const Real x = (corner & 1) ? vMax.X : vMin.X;
+			const Real y = (corner & 2) ? vMax.Y : vMin.Y;
+			const Real down = sinPitch - y * cosPitch;
+			if (down <= 0.0f)
+				return maxDrawSize;
+
+			const Real distance = cameraHeight / down;
+			groundPoints[numPoints++].Set(x * distance, (cosPitch + y * sinPitch) * distance);
+		}
+	}
+
+	Real diameterSqr = 0.0f;
+	for (Int i = 0; i < numPoints; ++i)
+		for (Int j = i + 1; j < numPoints; ++j)
+			diameterSqr = std::max(diameterSqr, (groundPoints[i] - groundPoints[j]).Length2());
+
+	const Int numCells = (Int)ceil(sqrt(diameterSqr) / MAP_XY_FACTOR) + centerMargin;
+	const Int numTiles = (numCells + VERTEX_BUFFER_TILE_LENGTH - 1) / VERTEX_BUFFER_TILE_LENGTH;
+	return std::min(1 + numTiles * VERTEX_BUFFER_TILE_LENGTH, maxDrawSize);
+}
+
+//-------------------------------------------------------------------------------------------------
 void W3DView::updateTerrain()
 {
 	DEBUG_ASSERTCRASH(TheTerrainRenderObject != nullptr, ("TheTerrainRenderObject is null"));
@@ -3756,6 +3903,11 @@ void W3DView::updateTerrain()
 		drawWidth = WorldHeightMap::LOW_ANGLE_DRAW_WIDTH;
 		drawHeight = WorldHeightMap::LOW_ANGLE_DRAW_HEIGHT;
 	}
+
+	// Never reduced on a map, because a change of size rebuilds the terrain and resets the shroud.
+	m_terrainDrawSizeForView = std::max(m_terrainDrawSizeForView, calcTerrainDrawSizeForView());
+	drawWidth = std::max(drawWidth, m_terrainDrawSizeForView);
+	drawHeight = std::max(drawHeight, m_terrainDrawSizeForView);
 
 	const Real terrainScale = TheGlobalData->m_terrainDrawDistanceScale;
 	if (terrainScale != 1.0f)
